@@ -1,0 +1,75 @@
+/* 見た目（色・配置・ダークモード）。色を変えたいときはここ。 */
+:root{--bg:#eef1f4;--panel:#fff;--ink:#14212b;--sub:#5a6872;--line:#d5dce1;--road:#2f3a44;--grass:#8fb58a;--blue:#0b5cad;--onblue:#fff;--yellow:#f2b705;--good:#1f9d63;--bad:#d6452f;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f171d;--panel:#18232b;--ink:#e8eef2;--sub:#93a3ad;--line:#2a3943;--road:#0c1216;--grass:#2f4a35;--blue:#4c9be8;--onblue:#08121c;--good:#3ccf8e;--bad:#ff7a63;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f171d;--panel:#18232b;--ink:#e8eef2;--sub:#93a3ad;--line:#2a3943;--road:#0c1216;--grass:#2f4a35;--blue:#4c9be8;--onblue:#08121c;--good:#3ccf8e;--bad:#ff7a63;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"BIZ UDPGothic","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;line-height:1.6}
+[hidden]{display:none!important}
+header{background:var(--blue);color:var(--onblue);padding:14px 18px}
+header h1{margin:0;font-size:1.4rem}header p{margin:0;font-size:.9rem;opacity:.9}
+main{max-width:640px;margin:0 auto;padding:16px;display:grid;gap:16px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+h2{font-size:1rem;margin:0 0 10px}
+.missions{display:grid;gap:8px}
+.mission{text-align:left;font:inherit;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mission:hover{border-color:var(--blue)}
+.mission b{display:block}.mission span{font-size:.85rem;color:var(--sub)}
+.stars{font-size:1.3rem;color:var(--yellow);letter-spacing:.08em;white-space:nowrap}
+button{font:inherit}
+.sub{background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+.sub[aria-pressed="true"]{border-color:var(--blue)}
+.go{background:var(--blue);color:var(--onblue);border:0;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.note{font-size:.85rem;color:var(--sub);margin:8px 0 0}
+#game{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--blue);color:var(--onblue)}
+.top b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .sub{padding:4px 10px}
+.top .stars{color:var(--yellow);font-size:1.1rem}
+.stage{position:relative;flex:1;min-height:0;background:var(--road)}
+canvas{width:100%;height:100%;object-fit:contain;display:block}
+.fb{position:absolute;left:8px;right:8px;top:8px;padding:8px 12px;border-radius:8px;border-left:6px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;max-width:520px;margin:0 auto}
+.goal{position:absolute;left:112px;right:8px;bottom:8px;margin-left:auto;max-width:420px;padding:6px 10px;border-radius:8px;background:var(--panel);color:var(--ink);font-size:.85rem}
+.pb{height:8px;border-radius:4px;background:var(--bg);margin-top:4px;overflow:hidden;border:1px solid var(--line)}
+.pb i{display:block;height:100%;width:0;background:var(--good)}
+.wki{position:absolute;left:12px;bottom:54px;color:#ff9a1a;font-size:1.4rem;font-weight:700;text-shadow:0 1px 4px #000}
+#pv{height:auto;aspect-ratio:9/5;border-radius:8px}
+.gmsg{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--bg);font-weight:700;min-height:2.8em}
+.rar-N{color:var(--sub)}.rar-R{color:var(--blue)}.rar-SR{color:#c98a00}
+.big{display:block;font-size:1.7rem;margin-bottom:4px}
+.res-ok{color:var(--good)}.res-ng{color:var(--bad)}
+.fb.good{border-color:var(--good)}.fb.bad{border-color:var(--bad)}
+.speed{position:absolute;left:12px;bottom:10px;color:#fff;font-size:2rem;font-weight:700;line-height:1;text-shadow:0 1px 4px #000}
+.speed small{font-size:.8rem;font-weight:400}
+.result{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88%,360px);background:var(--panel);color:var(--ink);border-radius:12px;padding:18px;text-align:center;border:2px solid var(--blue)}
+.result .stars{font-size:2.2rem}
+.result .row{justify-content:center;margin-top:12px}
+.ctl{padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
+.sens{display:grid;grid-template-columns:5em 1fr 2.6em;gap:4px 10px;align-items:center;font-size:.9rem;max-width:520px;margin:0 auto}
+.sens input{width:100%}
+.wk{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.wk .sub{min-width:7em}
+.wk .sub[aria-pressed="true"]{background:#ff9a1a;color:#111;border-color:#ff9a1a}
+/* ホーム画面 */
+#home{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 16px;background:linear-gradient(var(--blue) 0 34%,var(--bg) 34%)}
+#home .logo{text-align:center;color:var(--onblue)}
+#home .logo h1{margin:0;font-size:2.4rem;letter-spacing:.04em;line-height:1.2}
+#home .logo p{margin:4px 0 0;opacity:.9}
+#hv{width:min(100%,480px);height:auto;aspect-ratio:9/5;border-radius:14px;border:2px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.hinfo{color:var(--sub);font-size:.95rem;text-align:center}
+.hinfo b{color:var(--ink)}
+.hbtn{display:grid;gap:12px;width:min(100%,360px)}
+.hbtn button{font-size:1.35rem;padding:16px;border-radius:12px;font-weight:700}
+.hbtn .sub{border-width:3px}
+.back{background:transparent;color:var(--onblue);border:2px solid currentColor;border-radius:8px;padding:2px 10px;margin-bottom:6px;cursor:pointer}
+/* フリー走行：ミニマップと診断 */
+#mm{position:absolute;right:8px;top:64px;width:150px;height:150px;border-radius:10px;border:2px solid rgba(255,255,255,.6)}
+.result{max-height:85%;overflow:auto}
+.rep{text-align:left;margin:8px 0}
+.rep b{display:block;font-size:1.15rem;text-align:center}
+.rep .note{display:block;text-align:center}
+.rep ul{margin:8px 0;padding-left:1.2em}
+.rep li{margin-bottom:6px}
+.rep small{color:var(--sub)}
