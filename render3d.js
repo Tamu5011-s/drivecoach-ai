@@ -41,6 +41,7 @@ function prog(){
   if(k==='keep'||k==='lane')return c(S.good/m.lim);
   if(k==='stopS')return c(1-S.v/30);
   if(k==='stopL')return c((472-(S.py-28))/176);
+  if(k==='weak')return weakProg();
   if(k==='free')return c(S.total/FD.MIN_TIME);
   return(S.py>290&&Math.abs(S.th)<.3)?c((500-S.py)/210)*.5:.5+.5*c(Math.abs(S.th)/(Math.PI/2));
 }
@@ -57,7 +58,7 @@ function fit(){
   if(w>0&&h>0&&(w!==lw||h!==lh)){lw=w;lh=h;renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 }
 function render(){
-  const k=MS[sel].k,F=k==='free',X=(k==='turn'||k==='stopL'||F),E=CAR.eye;
+  const k=MS[sel].k,F=k==='free'||k==='weak',X=(k==='turn'||k==='stopL'||F),E=CAR.eye;
   gS.visible=!X;gX.visible=X&&!F;gF.visible=F;goalR.visible=X&&k==='turn'&&MS[sel].dir>0;goalL.visible=X&&k==='turn'&&MS[sel].dir<0;goalSt.visible=k==='stopL';
   if(X){
     car.position.set(S.px,0,S.py);car.rotation.y=-S.th;

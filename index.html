@@ -11,7 +11,13 @@
 <div class="logo"><h1>DriveCoach AI</h1><p>3Dで、なめらかな運転を練習しよう</p></div>
 <canvas id="hv" width="480" height="267" aria-label="乗車中の車"></canvas>
 <div class="hinfo">乗車中：<b id="hcar"></b>　コイン <b class="coin">0</b></div>
-<div class="hbtn"><button class="go" id="hstart">▶ スタート</button><button class="sub" id="hgarage">🚗 ガレージ</button></div>
+<div class="hbtn">
+<button class="go" id="hstart">🎯 ミッション<small>基本を1つずつ練習</small></button>
+<button class="go" id="hfree">🚗 フリー走行<small>街を自由に走る</small></button>
+<button class="go hw" id="hweakbtn">💪 苦手克服ドライブ<small>AIが苦手を見つけて集中練習</small></button>
+<button class="sub" id="hgarage">🧰 ガレージ・ガチャ</button>
+</div>
+<p class="hweak" id="hweak"></p>
 <p class="note">ミッションに成功すると、★の数×10コインがもらえます。</p>
 </div>
 <div id="menu" hidden>
@@ -56,6 +62,7 @@
 <script src="render3d.js"></script>
 <script src="garage.js"></script>
 <script src="freedrive.js"></script>
+<script src="coach.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

@@ -48,7 +48,7 @@ const hv=$('hv'),hr=new THREE.WebGLRenderer({canvas:hv,antialias:true});hr.setSi
 function spin(dt){if(!pg)return;pg.rotation.y+=dt*.8;if(!$('garage').hidden)pr.render(ps,pcam);if(!$('home').hidden)hr.render(ps,pcam)}
 function hideAll(){['home','menu','garage','game'].forEach(id=>$(id).hidden=true)}
 function showGarage(){hideAll();$('garage').hidden=false;renderGarage();preview(save.cur);gmsg('ガチャを回すと、新しい車が出ます。')}
-function showHome(){hideAll();$('home').hidden=false;preview(save.cur);$('hcar').textContent=CAR.name;renderCoins()}
+function showHome(){hideAll();$('home').hidden=false;preview(save.cur);$('hcar').textContent=CAR.name;renderCoins();weakHome()}
 function showMenu(){hideAll();$('menu').hidden=false;buildList()}
 $('hstart').onclick=showMenu;$('hgarage').onclick=showGarage;$('mhome').onclick=showHome;
 $('pull').onclick=pull;$('gback').onclick=showHome;$('ghome').onclick=showHome;

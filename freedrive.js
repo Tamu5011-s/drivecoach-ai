@@ -56,11 +56,11 @@ function npcNext(n){
   let r=Math.random()*w.reduce((a,b)=>a+b,0),k=0;while(r>w[k]){r-=w[k];k++}
   n.i=n.ti;n.j=n.tj;[n.ti,n.tj]=opts[k];
 }
-function freeBegin(){
+function freeBegin(nNpc){
   npcs.forEach(n=>gF.remove(n.g));npcs=[];
   const pool=CARS.filter(c=>c.id!==CAR.id);
   let tries=0;
-  while(npcs.length<FD.NPC&&tries++<200){
+  while(npcs.length<(nNpc||FD.NPC)&&tries++<200){
     const i=Math.floor(Math.random()*4),j=Math.floor(Math.random()*4);
     const nb=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[i+a,j+b]).filter(([a,b])=>a>=0&&b>=0&&a<4&&b<4);
     const [ti,tj]=nb[Math.floor(Math.random()*nb.length)];

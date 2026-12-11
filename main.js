@@ -1,7 +1,7 @@
 /* 画面の切り替え（メニュー⇔ゲーム）、開始・終了、毎フレームのループ。 */
 /* ファイルがそろっているかの確認（足りないとき、画面の上に知らせます） */
 (function(){
-  const NEED={stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js'};
+  const NEED={stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js'};
   const lack=Object.keys(NEED).filter(k=>new Function('return typeof '+k)()==='undefined').map(k=>NEED[k]);
   if(lack.length){const w=document.createElement('div');w.className='gmsg';w.style.cssText='color:var(--bad);margin:12px';
     w.textContent='足りないファイルがあります：'+[...new Set(lack)].join('、')+'（index.html と同じフォルダに置いてください）';document.body.prepend(w)}
@@ -9,36 +9,45 @@
 function buildList(){
   $('ml').innerHTML='';
   MS.forEach((m,i)=>{
+    if(isFree(m.k))return;                    // フリー走行・苦手克服はホーム画面から
     const b=document.createElement('button');b.className='mission';
     b.innerHTML='<div><b>'+m.n+'</b><span>'+m.d+'</span></div><div class="stars">'+stars(best[i])+'</div>';
     b.onclick=()=>begin(i);$('ml').appendChild(b);
   });
 }
 function say(t,c){const f=$('fb');f.textContent=t;f.className='fb '+(c||'')}
-function show(g){if(g){hideAll();$('game').hidden=false}else showMenu()}
+const isFree=k=>k==='free'||k==='weak';
+const MI=k=>MS.findIndex(m=>m.k===k);
+/* ゲームを出るとき：フリー走行・苦手克服はホームへ、ミッションはミッション一覧へ */
+function show(g){if(g){hideAll();$('game').hidden=false}else if(isFree(MS[sel].k))showHome();else showMenu()}
 function begin(i){
   sel=i;const m=MS[i];
   S={run:true,v:m.v0,x:0,t:0,good:0,total:0,combo:0,gt:0,maxCombo:0,pa:inp.a,pb:inp.b,jerk:0,scroll:0,curve:0,px:150,py:500,th:0,w:0,off:0};
-  const fr=m.k==='free';
-  if(fr){S.px=-200-FD.LANE;S.py=480;freeBegin()}
+  const fr=isFree(m.k);
+  if(m.k==='weak')weakBegin();
+  else if(fr){S.px=-200-FD.LANE;S.py=480;freeBegin()}
   $('fin').hidden=!fr;$('mm').hidden=!fr;
   $('mt').textContent=m.n;$('gt').textContent=m.g;$('res').hidden=true;setW(0);camTh=0;show(true);
-  say(fr?'AIコーチ：準備OK。左側通行・制限速度'+FD.LIMIT+'km/hで、街を自由に走ろう。':m.k==='turn'?'交差点が近づいたら、ウインカーと減速を。':'スタート！','');
+  say(m.k==='weak'?S.F.note:fr?'AIコーチ：準備OK。左側通行・制限速度'+FD.LIMIT+'km/hで、街を自由に走ろう。':m.k==='turn'?'交差点が近づいたら、ウインカーと減速を。':'スタート！','');
 }
 function finish(ok){
   S.run=false;$('fin').hidden=true;
-  const fr=MS[sel].k==='free',rep=fr?freeReport():null;
+  const k=MS[sel].k,fr=isFree(k),rep=fr?freeReport():null;
   const r=S.total?S.good/S.total:0,n=fr?rep.stars:ok?(r>=.8?3:r>=.55?2:1):0;
+  // AIコーチが苦手を覚える（coach.js）
+  let wrep='';
+  if(k==='weak')wrep=weakReport();else if(fr)weakFromDrive();else weakFromMission(k,ok,n);
   let got=0;if(n){try{addCoins(n*10);got=n*10}catch(e){console.error(e)}}
   if(n>best[sel]){best[sel]=n;try{localStorage.setItem('dc_best2',JSON.stringify(best))}catch(e){}}
   const R=$('res');R.hidden=false;
-  R.innerHTML=(fr?'<b class="big res-ok">フリー走行おわり</b><div class="stars">'+stars(n)+'</div>'+rep.html+(got?'コイン +'+got:'')
-    :'<b class="big '+(ok?'res-ok':'res-ng')+'">'+(ok?'ミッションクリア！':'ミッション失敗')+'</b><div class="stars">'+stars(n)+'</div>なめらか度 '+Math.round(r*100)+'%　最大コンボ '+S.maxCombo+(got?'<br>コイン +'+got:''))+'<div class="row"><button class="go" id="again">もう一度</button><button class="sub" id="back">メニューへ</button></div>';
+  R.innerHTML=(fr?'<b class="big res-ok">'+(k==='weak'?'苦手克服ドライブおわり':'フリー走行おわり')+'</b><div class="stars">'+stars(n)+'</div>'+wrep+rep.html+(got?'コイン +'+got:'')
+    :'<b class="big '+(ok?'res-ok':'res-ng')+'">'+(ok?'ミッションクリア！':'ミッション失敗')+'</b><div class="stars">'+stars(n)+'</div>なめらか度 '+Math.round(r*100)+'%　最大コンボ '+S.maxCombo+(got?'<br>コイン +'+got:''))+'<div class="row"><button class="go" id="again">もう一度</button><button class="sub" id="back">'+(fr?'ホームへ':'メニューへ')+'</button></div>';
   $('again').onclick=()=>begin(sel);$('back').onclick=()=>{show(false);buildList()};
   say(fr?'AIコーチ：おつかれさまでした！':ok?'🎉 ミッションクリア！':'もう一度挑戦しましょう。',ok?'good':'bad');
 }
 $('quit').onclick=()=>{S.run=false;show(false);buildList()};
 $('fin').onclick=()=>{if(S.run)finish(true)};
+$('hfree').onclick=()=>begin(MI('free'));$('hweakbtn').onclick=()=>begin(MI('weak'));
 $('vw').onclick=()=>{fpv=!fpv;$('vw').textContent=fpv?'視点：運転席':'視点：後ろ'};
 function setW(v){S.w=v;$('wl').setAttribute('aria-pressed',v<0);$('wr').setAttribute('aria-pressed',v>0)}
 $('wl').onclick=()=>setW(S.w<0?0:-1);$('wr').onclick=()=>setW(S.w>0?0:1);
@@ -59,7 +68,7 @@ function tick(ts){
     $('combo').textContent='コンボ '+S.combo;$('gp').style.width=Math.round(100*prog())+'%';
     const r=S.total?S.good/S.total:0;
     $('live').textContent=stars(S.run?(r>=.8?3:r>=.55?2:r>.2?1:0):0);
-    if(k==='free')drawMini();
+    if(isFree(k))drawMini();
     fit();render();
   }
 }

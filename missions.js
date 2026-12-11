@@ -11,7 +11,8 @@ const MS=[
 {k:'turn',dir:1,n:'右折',d:'減速→右ウインカー→右へ。緑のゴールエリアまで。',g:'ゴール：右に曲がって、緑のエリアに入る',v0:24},
 {k:'turn',dir:-1,n:'左折',d:'減速→左ウインカー→左へ。緑のゴールエリアまで。',g:'ゴール：左に曲がって、緑のエリアに入る',v0:24},
 {k:'stopL',n:'停止線で停車',d:'停止線を越えず、緑のエリアでなめらかに止まる。',g:'ゴール：停止線の手前、緑のエリアで止まる',v0:24},
-{k:'free',n:'🤖 フリー走行（AIコーチ）',d:'街を自由に走る。AIコーチが運転を見てアドバイスし、終わったら診断します。',g:'60秒以上走ると、診断でコインがもらえます',v0:0}
+{k:'free',n:'🤖 フリー走行（AIコーチ）',d:'街を自由に走る。AIコーチが運転を見てアドバイスし、終わったら診断します。',g:'60秒以上走ると、診断でコインがもらえます',v0:0},
+{k:'weak',n:'💪 苦手克服ドライブ',d:'AIコーチがあなたの苦手を見つけて、そこを集中して練習する課題を出します。',g:'',v0:0}
 ];
 let best=MS.map(()=>0);
 try{const b=JSON.parse(localStorage.getItem('dc_best2')||'[]');if(Array.isArray(b))best=MS.map((_,i)=>+b[i]||0)}catch(e){}
@@ -87,7 +88,7 @@ function stepX(dt,m){
 }
 function step(dt){
   const m=MS[sel];common(dt);
-  const r=m.k==='free'?stepF(dt):(m.k==='turn'||m.k==='stopL')?stepX(dt,m):stepS(dt,m);
+  const r=m.k==='weak'?stepW(dt):m.k==='free'?stepF(dt):(m.k==='turn'||m.k==='stopL')?stepX(dt,m):stepS(dt,m);
   S.total+=dt;
   if(r.good){S.good+=dt;S.gt+=dt;if(S.gt>=1){S.combo++;S.gt=0;S.maxCombo=Math.max(S.maxCombo,S.combo)}}
   else{S.combo=0;S.gt=0}
