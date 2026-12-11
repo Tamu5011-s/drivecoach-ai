@@ -71,10 +71,11 @@ function render(){
       cam.position.set(S.px-fx*140,85,S.py-fz*140);cam.lookAt(S.px+fx*90,5,S.py+fz*90);
     }
   }else{
-    upS();const x=S.x*62;
+    // 左側通行：車は左車線（中央線と左の白線のまん中）を走る。S.x=±1.5 で白線・中央線をまたぐ
+    upS();const LX=-29,x=LX+S.x*20;
     car.position.set(x,0,0);car.rotation.y=0;
     if(fpv){cam.position.set(x+E.x,E.y,-E.z);cam.lookAt(x+E.x,E.y-4,-200)}
-    else{cam.position.set(x*.6,85,150);cam.lookAt(x*.4,5,-120)}
+    else{cam.position.set(LX+S.x*12,85,150);cam.lookAt(LX+S.x*8,5,-120)}
   }
   const fv=fpv?78:62;if(cam.fov!==fv){cam.fov=fv;cam.updateProjectionMatrix()}
   const on=Math.floor(performance.now()/350)%2===0;
