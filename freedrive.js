@@ -2,14 +2,15 @@
    座標：x=東、z=南（マイナスが北）。車は th=0 で北向き、th が増えると右に回る。
    道路は G の位置に縦横に通っていて、日本と同じ左側通行です。
    交差点の種類：まん中の4つ＝信号、外周の丁字路＝つき当たる側に「止まれ」、四すみ＝カーブ。
-   制限速度：外周の道路は40km/h、内側の道路は30km/h（道ばたの標識と、速度の横の丸い表示）。 */
+   制限速度：ふつうは40km/h（標識なし）。まん中の公園をかこむ道だけ30km/hで、入口に標識がある（速度の横の丸い表示は、今の道の制限速度）。 */
 const FD={
   G:[-1050,-350,350,1050], // 道路の中心線の位置（縦も横も同じ）。間を広くすると直線が長くなり、追い越ししやすい
   SP:700,                  // 交差点と交差点の間の長さ（G の間隔と同じにする）
   HALF:60,                 // 道路の半分の幅（片側1車線）
   LANE:30,                 // 車線の中心までの距離
   EDGE:1110,               // 街の端
-  LIM_OUT:40,LIM_IN:30,    // 制限速度 km/h（外周／内側）
+  LIM:40,                  // ふつうの制限速度 km/h（標識なし）
+  LIM_ZONE:30,             // 公園のまわり（4区間）だけの制限速度。ここには標識を立てる
   NPC:10,                  // まわりの車の台数
   CYC:[9,2.5,2.5],         // 信号の長さ（秒）：青・黄・両方赤
   MIN_TIME:60,             // コインがもらえる最低走行時間（秒）
@@ -18,7 +19,8 @@ const FD={
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const nearG=v=>FD.G.reduce((p,g)=>Math.abs(v-g)<Math.abs(v-p)?g:p,FD.G[0]);
 const gIdx=v=>FD.G.indexOf(nearG(v));
-const limOf=g=>(g===FD.G[0]||g===FD.G[FD.G.length-1])?FD.LIM_OUT:FD.LIM_IN;   // その道路の制限速度
+/* 道路の区間ごとの制限速度。g＝その道路の位置、p＝道路にそった位置。まん中の公園をかこむ4区間だけ LIM_ZONE */
+const limAt=(g,p)=>(g===FD.G[1]||g===FD.G[2])&&p>FD.G[1]&&p<FD.G[2]?FD.LIM_ZONE:FD.LIM;
 const isEdge=i=>i===0||i===FD.G.length-1;
 /* 交差点の種類：'sig'＝信号、'T'＝丁字路（止まれ）、'corner'＝四すみ */
 const kindOf=(i,j)=>isEdge(i)&&isEdge(j)?'corner':!isEdge(i)&&!isEdge(j)?'sig':'T';
@@ -62,7 +64,7 @@ const M_STOP=signMat(x=>{   // 止まれ（赤い逆三角）
   x.fillStyle='#fff';x.font='bold 30px sans-serif';x.textAlign='center';x.fillText('止まれ',64,56);
 });
 const M_LIM={};
-[FD.LIM_IN,FD.LIM_OUT].forEach(v=>M_LIM[v]=signMat(x=>{   // 最高速度（赤い丸に青い数字）
+[FD.LIM_ZONE].forEach(v=>M_LIM[v]=signMat(x=>{   // 最高速度（赤い丸に青い数字）
   x.fillStyle='#fff';x.beginPath();x.arc(64,64,60,0,7);x.fill();
   x.strokeStyle='#d21f1f';x.lineWidth=14;x.beginPath();x.arc(64,64,52,0,7);x.stroke();
   x.fillStyle='#1d4fa3';x.font='bold 58px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(v,64,68);
@@ -116,7 +118,8 @@ const LAMP_ON={g:0x19d27a,y:0xffc21a,r:0xff3b30},LAMP_OFF=0x1b2228;
     // 交差点を出たところに、その先の道の制限速度
     DIRS.forEach(([dx,dz])=>{
       const ii=i+dx,jj=j+dz;if(ii<0||jj<0||ii>=FD.G.length||jj>=FD.G.length)return;
-      const lx=dz,lz=-dx,lim=dx?limOf(Z):limOf(X);
+      const lx=dz,lz=-dx,lim=dx?limAt(Z,X+dx*FD.SP/2):limAt(X,Z+dz*FD.SP/2);
+      if(lim===FD.LIM)return;   // ふつうの道（40km/h）には標識を立てない
       sign(M_LIM[lim],X+dx*(H+60)+lx*(H+9),Z+dz*(H+60)+lz*(H+9),dx,dz,16,22);
     });
   }));
@@ -193,7 +196,7 @@ function freeBegin(nNpc){
     npcs.push(n);
   }
   S.F={spd:0,wrong:0,wrongRun:0,off:0,tail:0,harsh:0,noSig:0,fastTurn:0,hits:0,turns:0,goodTurns:0,dist:0,
-       sigRun:0,stopRun:0,cent:0,centRun:0,lim:FD.LIM_IN,apN:'',apV:99,passT:0,
+       sigRun:0,stopRun:0,cent:0,centRun:0,lim:FD.LIM,apN:'',apV:99,passT:0,
        inX:false,thIn:0,vMaxX:0,lastW:0,lastWt:-99,harshCD:0,hitCD:0,note:'',noteGood:true,noteT:0,tip:0};
   npcs.forEach(n=>{n.g.position.set(n.x,0,n.z);n.g.rotation.y=-n.th});
   updSig();
@@ -209,7 +212,7 @@ function crossBusy(me,i,j,r){
 function npcStep(dt){
   npcs.forEach(n=>{
     const p=npcPos(n),fx=p.dx,fz=p.dz,ax=fx?'h':'v';
-    let want=(fx?limOf(FD.G[n.j]):limOf(FD.G[n.i]))*1.8*n.vf;   // 制限速度より少しおそく走る
+    let want=(fx?limAt(FD.G[n.j],n.x):limAt(FD.G[n.i],n.z))*1.8*n.vf;   // 制限速度より少しおそく走る
     const brake=d=>{want=Math.min(want,Math.sqrt(2*45*Math.max(0,d)))};   // 距離 d で止まれる速さ
     // 前の車（同じ向き）と自分の車
     const ahead=(x,z,t,lead,hl)=>{
@@ -285,7 +288,7 @@ function stepF(dt){
   if(S.w){F.lastW=S.w;F.lastWt=S.t}
   const R=roadAt(S.px,S.py,S.th);
   // 今走っている道路の制限速度（交差点の中は、前の道路のまま）
-  if(R.onV&&!R.onH)F.lim=limOf(R.gx);else if(R.onH&&!R.onV)F.lim=limOf(R.gz);
+  if(R.onV&&!R.onH)F.lim=limAt(R.gx,S.py);else if(R.onH&&!R.onV)F.lim=limAt(R.gz,S.px);
   const lb=$('lim');if(lb.hidden||lb.textContent!==String(F.lim)){lb.hidden=false;lb.textContent=F.lim}
 
   // ぶつかったか
