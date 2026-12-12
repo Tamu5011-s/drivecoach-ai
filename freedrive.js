@@ -309,9 +309,9 @@ function stepF(dt){
   // シフト：D は前へ、R は後ろへ（バックはゆっくり）、N・P はアクセルが効かない。P は車をとめておく
   // クリープ：AT車は D・R でブレーキをはなすと、アクセルなしでもゆっくり動き出す（駐車のときに使う）
   const creep=S.gear==='D'&&S.v<6?2.2:S.gear==='R'&&S.v>-5?-2.2:0;
-  const drive=(S.gear==='D'?7*a:S.gear==='R'?-4.5*a:0)+creep;
+  const drive=(S.gear==='D'?accelF(a,S.v):S.gear==='R'?-accelF(a,-S.v)*.6:0)+creep;
   let v=S.v+(drive-.6*S.v/30-HL.G*Math.sin(pitch))*dt;
-  const bd=12*b*dt;if(v>0)v=Math.max(0,v-bd);else if(v<0)v=Math.min(0,v+bd);
+  const bd=brakeF(b)*dt;if(v>0)v=Math.max(0,v-bd);else if(v<0)v=Math.min(0,v+bd);
   if(!slope&&S.gear!=='R'&&v<0)v=0;
   if(S.gear==='P')v=0;
   S.v=clamp(v,S.gear==='R'?-12:-10,60);

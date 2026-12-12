@@ -161,6 +161,13 @@ html,body{touch-action:manipulation}
 .gear button{width:40px;height:32px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:1rem;cursor:pointer;touch-action:manipulation}
 .gear button[aria-pressed="true"]{background:#ffd400;color:#111}
 .gear button[data-g="R"][aria-pressed="true"]{background:#ff6b4a}
-html.touch .gear{left:214px;bottom:60px}
-@media (orientation:portrait){html.touch:not(.rotL):not(.rotR) .gear{bottom:116px}}
-@media (orientation:portrait){html.touch:not(.rotL):not(.rotR) .speed{bottom:280px}}   /* 縦画面ではシフトレバーの上に速度 */
+html.touch .gear{left:10px;bottom:calc(var(--ph) + 18px)}
+@media (orientation:portrait){html.touch:not(.rotL):not(.rotR) .gear{bottom:calc(var(--ph) + 74px)}}
+/* スマホ：ペダルは小さめで左右同じ大きさ。シフトレバーはブレーキの上、ウインカーは2つともアクセルの上
+   （日本の車はウインカーのレバーがハンドルの右にある） */
+#game{--ph:min(30%,150px)}
+.pedal{--ph:min(30%,150px);width:68px}
+.twk{bottom:calc(var(--ph) + 18px);width:46px;height:44px;font-size:1.2rem;border-radius:12px}
+#twl{left:auto;right:62px}#twr{right:10px}
+html.touch .gear{padding:4px;gap:2px}
+html.touch .gear button{width:44px;height:26px;font-size:.9rem}

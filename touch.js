@@ -1,28 +1,28 @@
 /* スマホ用の操作部品：左のブレーキペダル・右のアクセルペダル・ウインカーボタン・画面のハンドル。
-   ペダルは親指で押して、上に滑らせるほど深く踏む（離すと0に戻る）。
+   ペダルは親指で押す。押しただけだとアクセルは40km/hまで・ブレーキはゆるやか。押したまま上に滑らせるほど強くなる（離すと0に戻る）。
    ペダルの重さ（どれだけ滑らせるといっぱいになるか）を変えたいときは PEDAL_TRAVEL。 */
-const PEDAL_TRAVEL=.75;   // ペダルの高さのこの割合だけ上に滑らせると、いっぱいに踏んだことになる
-const PEDAL_START=.08;    // 触れただけのときの踏み具合
+const PEDAL_TRAVEL=90;   // 押したところから、この長さ（px）だけ上に滑らせると、いっぱいに踏んだことになる
+// 押しただけのときの踏み具合は input.js の PEDAL_A0（アクセル：40km/hまで）・PEDAL_B0（ブレーキ：ゆるやかに減速）
 
 /* ---- ペダル ---- */
 /* ゲーム画面の中での縦の位置（画面を90°回して表示しているときは、指の横の動きが「上下」になる） */
 const ly=e=>{const c=document.documentElement.classList;return c.contains('rotR')?-e.clientX:c.contains('rotL')?e.clientX:e.clientY};
-function pedal(el,key){
+function pedal(el,key,start){
   let id=null,y0=0;
   const fill=el.querySelector('i');
   const set=v=>{inp[key]=v;kb=false};
   el.addEventListener('pointerdown',e=>{
-    e.preventDefault();id=e.pointerId;y0=ly(e);try{el.setPointerCapture(id)}catch(_){}el.classList.add('on');set(PEDAL_START);
+    e.preventDefault();id=e.pointerId;y0=ly(e);try{el.setPointerCapture(id)}catch(_){}el.classList.add('on');set(start);
   });
   el.addEventListener('pointermove',e=>{
     if(e.pointerId!==id)return;
-    set(clamp(PEDAL_START+(y0-ly(e))/(el.offsetHeight*PEDAL_TRAVEL),0,1));
+    set(clamp(start+(y0-ly(e))/PEDAL_TRAVEL*(1-start),start,1));   // 下に滑らせても、押しただけより弱くはならない
   });
   const up=e=>{if(e.pointerId!==id)return;id=null;el.classList.remove('on');set(0)};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
   return()=>{fill.style.height=Math.round(inp[key]*100)+'%'};
 }
-const drawPa=pedal($('pa'),'a'),drawPb=pedal($('pb'),'b');
+const drawPa=pedal($('pa'),'a',PEDAL_A0),drawPb=pedal($('pb'),'b',PEDAL_B0);
 
 /* ---- ウインカー（ゲーム画面の上と同じはたらき） ---- */
 $('twl').onclick=()=>$('wl').click();$('twr').onclick=()=>$('wr').click();

@@ -26,7 +26,7 @@ function common(dt){
 function stepS(dt,m){
   const k=m.k,a=inp.a,b=inp.b,s=inp.s;
   if(k==='lane'){S.v+=(30-S.v)*dt*2;S.curve=.6*Math.sin(S.t*.8)}
-  else{S.v+=(7*a-12*b-.6*S.v/30)*dt;S.curve=0}
+  else{S.v+=(accelF(a,S.v)-brakeF(b)-.6*S.v/30)*dt;S.curve=0}
   S.v=clamp(S.v,0,60);
   S.x+=(s*1.4-S.curve)*dt*(S.v/30);
   if(k!=='lane')S.x*=1-dt*2;
@@ -53,7 +53,7 @@ function stepS(dt,m){
 }
 function stepX(dt,m){
   const a=inp.a,b=inp.b,s=inp.s;
-  S.v=clamp(S.v+(7*a-12*b-.6*S.v/30)*dt,0,60);
+  S.v=clamp(S.v+(accelF(a,S.v)-brakeF(b)-.6*S.v/30)*dt,0,60);
   const g=clamp(1-(S.v-22)/20,.3,1);
   S.th+=s*g*S.v*.09*dt;
   const sp=S.v*1.8*dt;S.px+=Math.sin(S.th)*sp;S.py-=Math.cos(S.th)*sp;

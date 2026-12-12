@@ -1,5 +1,17 @@
 /* 入力（キーボード・スライダー・スマホのセンサー）。操作の感度を変えたいときはここ。 */
 const inp={a:0,b:0,s:0};
+/* ペダルの効き方（ミッション・フリー走行で共通）。a・b は 0〜1 の踏み具合。
+   アクセル：押しただけ（0.4くらい）だと時速40kmまでゆるやかに加速してそこで止まる。深く踏むほど強く加速し、最高60km/h。
+   ブレーキ：押しただけ（0.25くらい）だとゆるやかに減速。深く踏むほど強く、いっぱいで急ブレーキ。 */
+const PEDAL_A0=.4,PEDAL_B0=.25;   // スマホのペダルを押しただけのときの踏み具合
+function accelF(a,v){   // 1秒あたりに増える速さ（km/h）
+  if(a<=0)return 0;
+  const vt=40+Math.max(0,a-PEDAL_A0)/(1-PEDAL_A0)*20,k=2+6*a;
+  return clamp((vt-v)*1.2+.6*v/30,0,k);   // 空気の抵抗の分も足して、ちょうど目標の速さで落ち着く
+}
+function brakeF(b){     // 1秒あたりに減る速さ（km/h）
+  return b<=PEDAL_B0?b/PEDAL_B0*4.5:4.5+(b-PEDAL_B0)/(1-PEDAL_B0)*25.5;
+}
 let mode='sim',keys={},kb=false;
 const ui={a:$('ia'),b:$('ib'),s:$('is')};
 function sync(){
