@@ -34,7 +34,7 @@ function weakFromDrive(skip){
   const v={
     pedal:F.harsh/(T/60)/4+((F.sigRun||0)+(F.stopRun||0)+(F.roll||0))*.25,   // 急な操作は1分あたり4回で最大。信号無視・一時不停止も「止まる」の苦手
     speed:F.spd/T*4,
-    lane:(F.wrong+F.off+(F.cent||0))/T*4,
+    lane:(F.wrong+F.off+(F.cent||0))/T*4+(F.rail||0)*.15,
     dist:F.tail/T*5+F.hits*.3
   };
   if(F.turns)v.turn=(F.noSig+F.fastTurn)/(2*F.turns);

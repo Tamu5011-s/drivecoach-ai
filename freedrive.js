@@ -196,7 +196,7 @@ function freeBegin(nNpc){
     npcs.push(n);
   }
   S.F={spd:0,wrong:0,wrongRun:0,off:0,tail:0,harsh:0,noSig:0,fastTurn:0,hits:0,turns:0,goodTurns:0,dist:0,
-       sigRun:0,stopRun:0,cent:0,centRun:0,roll:0,rolling:false,parks:0,parkT:0,lim:FD.LIM,apN:'',apV:99,passT:0,
+       sigRun:0,stopRun:0,cent:0,centRun:0,roll:0,rolling:false,rail:0,railCD:0,parks:0,parkT:0,lim:FD.LIM,apN:'',apV:99,passT:0,
        inX:false,thIn:0,vMaxX:0,lastW:0,lastWt:-99,harshCD:0,hitCD:0,note:'',noteGood:true,noteT:0,tip:0};
   npcs.forEach(n=>{n.g.position.set(n.x,0,n.z);n.g.rotation.y=-n.th});
   updSig();lotReset();S.y=0;S.pitch=0;
@@ -298,8 +298,11 @@ function stepF(dt){
   S.v=clamp(v,-10,60);
   const g=clamp(1-(Math.abs(S.v)-22)/20,.3,1);
   S.th=wrapA(S.th+s*g*S.v*.09*dt);
-  const sp=S.v*1.8*dt;S.px+=Math.sin(S.th)*sp;S.py-=Math.cos(S.th)*sp;F.dist+=Math.abs(sp);
+  const px0=S.px,py0=S.py,sp=S.v*1.8*dt;S.px+=Math.sin(S.th)*sp;S.py-=Math.cos(S.th)*sp;F.dist+=Math.abs(sp);
   const lim=FD.EDGE+80;S.px=clamp(S.px,-lim,2800);S.py=clamp(S.py,-lim,lim);   // 東は山道の先まで
+  // ガードレール・駐車場の柵にこすった（落ちないように押しもどされる）
+  if(hillGuard(px0,py0)&&F.railCD<=0){F.rail++;F.railCD=2;coachNote('ガードレールにこすりました！カーブの手前で減速して、車線のまん中を走ろう。',false)}
+  F.railCD=Math.max(0,(F.railCD||0)-dt);
   npcStep(dt);
 
   F.harshCD=Math.max(0,F.harshCD-dt);F.hitCD=Math.max(0,F.hitCD-dt);F.noteT=Math.max(0,F.noteT-dt);
@@ -424,7 +427,8 @@ function freeReport(){
     {k:'fast',v:F.fastTurn*6,t:'速いまま曲がった（'+F.fastTurn+'回）',r:'右折・左折'},
     {k:'tail',v:pct(F.tail)*40,t:'前の車に近づきすぎた時間が'+Math.round(F.tail)+'秒',r:'なめらか停止'},
     {k:'harsh',v:F.harsh*4,t:'急なアクセル・ブレーキ（'+F.harsh+'回）',r:'なめらか発進'},
-    {k:'roll',v:F.roll*8,t:'坂道で後ろに下がった（'+F.roll+'回）',r:'なめらか発進'}
+    {k:'roll',v:F.roll*8,t:'坂道で後ろに下がった（'+F.roll+'回）',r:'なめらか発進'},
+    {k:'rail',v:F.rail*6,t:'ガードレールにこすった（'+F.rail+'回）',r:'車線キープ'}
   ];
   const score=Math.round(clamp(100-items.reduce((a,b)=>a+b.v,0),0,100));
   const st=score>=80?3:score>=60?2:score>=35?1:0;
