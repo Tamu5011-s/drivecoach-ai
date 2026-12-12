@@ -31,7 +31,7 @@ if(TOUCH)document.documentElement.classList.add('touch');   // スマホ用の�
 else document.querySelectorAll('.hmode [data-mode=sim]').forEach(b=>b.textContent='⌨ キーボード');
 const SN0=TOUCH?'指で操作：画面のハンドルを指で回し、左右のペダルを押します。'
                :'キーボード：↑/W アクセル、↓/S ブレーキ、←→/A D ハンドル、Q/E ウインカー。キーを離すと自動で戻ります。';
-const SN_DEV='スマホを横向きにして両手で持ち、ハンドルのように回すと曲がります。親指で左右のペダルを押します。';
+const SN_DEV='スマホを横向きにして両手で持ち、ハンドルのように回すと曲がります。親指で左右のペダルを押します。iPhone は「画面縦向きのロック」をオンにしておくと、ハンドルを大きく切っても画面が回りません。';
 function setSN(t){document.querySelectorAll('.snote').forEach(e=>e.textContent=t)}   // ホームとミッション画面の両方に出す
 setSN(SN0);
 
