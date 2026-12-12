@@ -21,7 +21,7 @@ const MI=k=>MS.findIndex(m=>m.k===k);
 /* ゲームを出るとき：フリー走行・苦手克服はホームへ、ミッションはミッション一覧へ */
 function show(g){if(g){hideAll();$('game').hidden=false}else if(isFree(MS[sel].k))showHome();else showMenu()}
 function begin(i){
-  sel=i;const m=MS[i];if(mode==='dev')wheelZero();   // スタート時の持ち方を「まっすぐ」にする
+  sel=i;const m=MS[i];if(mode==='dev'){wheelZero();sideArm()}   // スタート時の持ち方を「まっすぐ」にする
   S={run:true,v:m.v0,x:0,t:0,good:0,total:0,combo:0,gt:0,maxCombo:0,pa:inp.a,pb:inp.b,jerk:0,scroll:0,curve:0,px:150,py:500,th:0,w:0,off:0};
   const fr=isFree(m.k);
   if(m.k==='weak')weakBegin();

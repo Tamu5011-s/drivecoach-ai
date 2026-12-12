@@ -56,19 +56,21 @@ function onMotion(e){
 /* ---- 画面の「縦向きロック」対策 ----
    iPhone で画面の向きがロックされていると、横に持っても画面は縦のまま。
    そのときはセンサーで「横に持っている」ことを見て、ゲーム画面を90°回して横向きに見せる（style.css の html.rotL / rotR）。
-   上下が逆さまに見える端末では、ゲーム画面の「⇅」ボタンで入れかえる（その端末に覚えておく）。 */
+   上下が逆さまに見える端末では、ゲーム画面の「⇅」ボタンで入れかえる（その端末に覚えておく）。
+   ハンドルを大きく切ってスマホが縦に近づいても、走っている間は縦画面に戻さない。 */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-let side=false,sideT=0,rot=0,flip=localStorage.getItem('dc_flip')==='1';
+let side=false,sideT=-1e9,armZero=false,dir=0,rot=0,flip=localStorage.getItem('dc_flip')==='1';
 function sideCheck(){
   const ax=Math.abs(gx),ay=Math.abs(gy),now=performance.now();
-  if(!side&&ax>6.5&&ay<5){side=true;sideT=now}        // 横に持ちかえた
-  else if(side&&ay>7.5&&ax<5)side=false;              // 縦に戻した
-  if(side&&now-sideT<600)wheelZero();                 // 持ちかえて落ち着くまでの持ち方を「まっすぐ」にする
-  let r=rot;
-  if(mode!=='dev'||!side||innerWidth>=innerHeight)r=0; // 画面がちゃんと横になっているときは回さない
-  else if(ax>5)r=((IOS?gx:-gx)>0)!==flip?-1:1;         // iPhone と Android でセンサーの向きが逆
+  if(!side&&ax>6.5&&ay<5){                            // 横に持った
+    side=true;dir=(IOS?gx:-gx)>0?-1:1;                // どちら向きに倒したか（iPhone と Android でセンサーの向きが逆）
+    if(armZero){armZero=false;sideT=now}
+  }else if(side&&ay>9&&ax<2.5)side=false;             // ほぼまっすぐ縦に戻した
+  if(now-sideT<600)wheelZero();                       // 走りはじめに横へ持ちかえたら、落ち着いた持ち方を「まっすぐ」にする
+  const r=(mode!=='dev'||innerWidth>=innerHeight)?0:(dir||-1)*(flip?-1:1);   // 画面がちゃんと横なら回さない
   if(r!==rot){rot=r;const c=document.documentElement.classList;c.toggle('rotL',r<0);c.toggle('rotR',r>0)}
 }
+function sideArm(){armZero=!side}   // スタート時：まだ縦に持っていたら、横に持ちかえたときに「まっすぐ」を合わせる
 const wrapDeg=d=>((d+540)%360)-180;
 function wheelZero(){phi0=phiNow;if(mode==='dev')inp.s=0}  // 今の持ち方を「まっすぐ」にする
 function setMode(m,msg){
