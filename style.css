@@ -171,3 +171,10 @@ html.touch .gear{left:10px;bottom:calc(var(--ph) + 18px)}
 #twl{left:auto;right:62px}#twr{right:10px}
 html.touch .gear{padding:4px;gap:2px}
 html.touch .gear button{width:44px;height:26px;font-size:.9rem}
+/* 入れかえ：ウインカー2つはブレーキの上、シフトレバーはアクセルの上 */
+.twk{width:44px}
+#twl{left:10px;right:auto}#twr{left:58px;right:auto}
+html.touch .gear{left:auto;right:10px}
+/* スマホ：画面下の案内は小さく。フリー走行の「コインがもらえます」は出さない（診断の画面には出る） */
+html.touch .goal{padding:3px 8px;font-size:.72rem}
+html.touch #game.freeK .goal{display:none}
