@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DriveCoach">
 <title>DriveCoach AI 3D</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div id="home">
@@ -43,7 +43,7 @@
 </main>
 </div>
 <div id="game" hidden>
-<div class="top"><button class="sub" id="quit">← やめる</button><button class="sub" id="vw">視点：後ろ</button><button class="sub" id="fin" hidden aria-label="終了して診断">🏁 診断</button><button class="sub" id="zero" aria-label="今の持ち方をハンドルまっすぐにする">⟲ まっすぐ</button><b id="mt"></b><span id="combo"></span><span class="stars" id="live"></span></div>
+<div class="top"><button class="sub" id="quit">← やめる</button><button class="sub" id="vw">視点：後ろ</button><button class="sub" id="fin" hidden aria-label="終了して診断">🏁 診断</button><button class="sub" id="zero" aria-label="今の持ち方をハンドルまっすぐにする">⟲ まっすぐ</button><button class="sub" id="flip" aria-label="画面の上下を入れかえる">⇅</button><b id="mt"></b><span id="combo"></span><span class="stars" id="live"></span></div>
 <div class="stage"><canvas id="cv" width="360" height="520" aria-label="道路と自車の画面"></canvas>
 <div class="fb" id="fb" role="status" aria-live="polite"></div>
 <div class="wki" id="wki"></div>
@@ -72,14 +72,14 @@
 <!-- ファイルを直して公開するときは、下の ?v= の数字（style.css も）を全部1つ増やす。
      増やさないと、前に開いた人のブラウザに古いファイルが残って、新旧が混ざることがあります。 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="missions.js?v=5"></script>
-<script src="input.js?v=5"></script>
-<script src="touch.js?v=5"></script>
-<script src="cars.js?v=5"></script>
-<script src="render3d.js?v=5"></script>
-<script src="garage.js?v=5"></script>
-<script src="freedrive.js?v=5"></script>
-<script src="coach.js?v=5"></script>
-<script src="main.js?v=5"></script>
+<script src="missions.js?v=6"></script>
+<script src="input.js?v=6"></script>
+<script src="touch.js?v=6"></script>
+<script src="cars.js?v=6"></script>
+<script src="render3d.js?v=6"></script>
+<script src="garage.js?v=6"></script>
+<script src="freedrive.js?v=6"></script>
+<script src="coach.js?v=6"></script>
+<script src="main.js?v=6"></script>
 </body>
 </html>

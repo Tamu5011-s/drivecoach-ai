@@ -103,7 +103,7 @@ button,input{touch-action:manipulation}
 }
 /* ---- スマホ用の操作部品（html.touch のときだけ出す） ----
    左：ブレーキペダル＋左ウインカー、右：アクセルペダル＋右ウインカー、まん中下：ハンドル */
-.tc,#zero{display:none}
+.tc,#zero,#flip{display:none}
 html.touch .ctl{display:none}
 html.touch .stage{touch-action:none}
 html.touch .tc{display:block;position:absolute;inset:0;pointer-events:none}
@@ -139,3 +139,10 @@ html.touch .speed{left:auto;right:106px;bottom:60px;text-align:right}
   html.tilt .top .sub{padding:4px 5px;font-size:.8rem}
   html.tilt #combo{display:none}
 }
+/* 画面の向きがロックされていて縦のまま横に持ったとき：ゲーム画面だけ90°回して横向きに見せる（input.js の sideCheck） */
+html.rotL #game,html.rotR #game{inset:auto;top:0;left:0;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;padding-top:0;padding-bottom:0}
+html.rotR #game{transform:rotate(90deg) translateY(-100%);padding-left:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-bottom,0px)}
+html.rotL #game{transform:rotate(-90deg) translateX(-100%);padding-left:env(safe-area-inset-bottom,0px);padding-right:env(safe-area-inset-top,0px)}
+html.rotL .rotate,html.rotR .rotate{display:none!important}
+html.rotL.touch .speed,html.rotR.touch .speed{bottom:60px}
+html.rotL #flip,html.rotR #flip{display:inline-block}

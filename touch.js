@@ -5,17 +5,18 @@ const PEDAL_TRAVEL=.75;   // ペダルの高さのこの割合だけ上に滑ら
 const PEDAL_START=.08;    // 触れただけのときの踏み具合
 
 /* ---- ペダル ---- */
+/* ゲーム画面の中での縦の位置（画面を90°回して表示しているときは、指の横の動きが「上下」になる） */
+const ly=e=>{const c=document.documentElement.classList;return c.contains('rotR')?-e.clientX:c.contains('rotL')?e.clientX:e.clientY};
 function pedal(el,key){
   let id=null,y0=0;
   const fill=el.querySelector('i');
   const set=v=>{inp[key]=v;kb=false};
   el.addEventListener('pointerdown',e=>{
-    e.preventDefault();id=e.pointerId;y0=e.clientY;try{el.setPointerCapture(id)}catch(_){}el.classList.add('on');set(PEDAL_START);
+    e.preventDefault();id=e.pointerId;y0=ly(e);try{el.setPointerCapture(id)}catch(_){}el.classList.add('on');set(PEDAL_START);
   });
   el.addEventListener('pointermove',e=>{
     if(e.pointerId!==id)return;
-    const h=el.getBoundingClientRect().height;
-    set(clamp(PEDAL_START+(y0-e.clientY)/(h*PEDAL_TRAVEL),0,1));
+    set(clamp(PEDAL_START+(y0-ly(e))/(el.offsetHeight*PEDAL_TRAVEL),0,1));
   });
   const up=e=>{if(e.pointerId!==id)return;id=null;el.classList.remove('on');set(0)};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
@@ -50,3 +51,7 @@ function touchTick(dt){
   WH.firstElementChild.style.transform='rotate('+(inp.s*135).toFixed(1)+'deg)';
   drawPa();drawPb();
 }
+
+/* 「⇅」：90°回した画面が逆さまに見えるとき、上下を入れかえる（この端末に覚えておく） */
+$('flip').onclick=()=>{flip=!flip;localStorage.setItem('dc_flip',flip?'1':'');rot=0;
+  document.documentElement.classList.remove('rotL','rotR');sideCheck()};
