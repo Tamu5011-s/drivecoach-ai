@@ -101,3 +101,41 @@ button,input{touch-action:manipulation}
   #combo{font-size:.8rem}
   .top .stars{font-size:.95rem;letter-spacing:0}
 }
+/* ---- スマホ用の操作部品（html.touch のときだけ出す） ----
+   左：ブレーキペダル＋左ウインカー、右：アクセルペダル＋右ウインカー、まん中下：ハンドル */
+.tc,#zero{display:none}
+html.touch .ctl{display:none}
+html.touch .stage{touch-action:none}
+html.touch .tc{display:block;position:absolute;inset:0;pointer-events:none}
+html.touch .tc>*{pointer-events:auto}
+html.tilt #zero{display:inline-block}
+.pedal{--ph:min(42%,230px);position:absolute;bottom:10px;width:84px;height:var(--ph);border-radius:16px;border:3px solid rgba(255,255,255,.85);background:rgba(20,30,40,.45);overflow:hidden;touch-action:none;display:flex;align-items:flex-end;justify-content:center}
+.pedal.brake{left:10px}.pedal.accel{right:10px}
+.pedal i{position:absolute;left:0;right:0;bottom:0;height:0}
+.pedal.brake i{background:rgba(214,69,47,.9)}.pedal.accel i{background:rgba(31,157,99,.9)}
+.pedal span{position:relative;color:#fff;font-weight:700;font-size:.85rem;margin-bottom:8px;text-shadow:0 1px 3px #000}
+.pedal::before{content:"▲";position:absolute;top:8px;left:0;right:0;text-align:center;color:rgba(255,255,255,.7);font-size:.8rem}
+.pedal.on{border-color:#ffd400}
+.twk{position:absolute;bottom:calc(min(42%,230px) + 20px);width:84px;height:56px;border-radius:14px;border:3px solid rgba(255,255,255,.85);background:rgba(20,30,40,.55);color:#fff;font-size:1.6rem;font-weight:700;cursor:pointer}
+#twl{left:10px}#twr{right:10px}
+.twk[aria-pressed="true"]{background:#ff9a1a;color:#111;border-color:#ff9a1a;animation:blink .7s steps(2) infinite}
+@keyframes blink{50%{opacity:.5}}
+.wheel{position:absolute;left:50%;bottom:62px;width:110px;height:110px;margin-left:-55px;color:rgba(255,255,255,.92);touch-action:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.wheel svg{width:100%;height:100%;display:block}
+html.tilt .wheel{opacity:.7}
+html.touch .goal{left:106px;right:106px;bottom:10px;margin:0;max-width:none}
+html.touch .speed{left:106px;bottom:180px;font-size:1.6rem}
+html.touch .wki{display:none}
+html.touch .fb{right:104px}
+html.touch #mm{top:8px;right:10px;width:84px;height:84px}
+.rotate{display:none}
+@media (orientation:portrait){html.tilt .rotate{display:block;position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:78%;background:rgba(0,0,0,.72);color:#fff;padding:12px 16px;border-radius:12px;text-align:center;font-weight:700;pointer-events:none}}
+@media (prefers-reduced-motion:reduce){.twk[aria-pressed="true"]{animation:none}}
+/* ハンドルは自分の車にかぶらないよう左寄せ、速度は右寄せ */
+html.touch .wheel{left:106px;margin-left:0;bottom:60px;width:100px;height:100px}
+html.touch .speed{left:auto;right:106px;bottom:60px;text-align:right}
+@media (orientation:portrait){html.touch .speed{bottom:170px}}
+@media (max-width:420px){
+  html.tilt .top .sub{padding:4px 5px;font-size:.8rem}
+  html.tilt #combo{display:none}
+}

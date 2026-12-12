@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DriveCoach">
 <title>DriveCoach AI 3D</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div id="home">
@@ -20,7 +20,7 @@
 <button class="go hw" id="hweakbtn">💪 苦手克服ドライブ<small>AIが苦手を見つけて集中練習</small></button>
 <button class="sub" id="hgarage">🧰 ガレージ・ガチャ</button>
 </div>
-<div class="hmode" role="group" aria-label="操作方法"><span>操作</span><button class="sub" data-mode="sim" aria-pressed="true">👆 スライダー</button><button class="sub" data-mode="dev" aria-pressed="false">📱 スマホを傾ける</button></div>
+<div class="hmode" role="group" aria-label="操作方法"><span>操作</span><button class="sub" data-mode="sim" aria-pressed="true">👆 指で操作</button><button class="sub" data-mode="dev" aria-pressed="false">📱 スマホをハンドルにする</button></div>
 <p class="note snote hsn"></p>
 <p class="hweak" id="hweak"></p>
 <p class="note">ミッションに成功すると、★の数×10コインがもらえます。</p>
@@ -30,7 +30,7 @@
 <main>
 <section><h2>練習ミッション</h2><div class="missions" id="ml"></div></section>
 <section><h2>操作方法</h2>
-<div class="row"><button class="sub" data-mode="sim" aria-pressed="true">疑似センサー（キーボード／スライダー）</button><button class="sub" data-mode="dev" aria-pressed="false">端末センサー（スマホを傾ける）</button></div>
+<div class="row"><button class="sub" data-mode="sim" aria-pressed="true">疑似センサー（キーボード／スライダー）</button><button class="sub" data-mode="dev" aria-pressed="false">端末センサー（スマホをハンドルにする）</button></div>
 <p class="note snote"></p></section>
 </main>
 </div>
@@ -43,13 +43,22 @@
 </main>
 </div>
 <div id="game" hidden>
-<div class="top"><button class="sub" id="quit">← やめる</button><button class="sub" id="vw">視点：後ろ</button><button class="sub" id="fin" hidden aria-label="終了して診断">🏁 診断</button><b id="mt"></b><span id="combo"></span><span class="stars" id="live"></span></div>
+<div class="top"><button class="sub" id="quit">← やめる</button><button class="sub" id="vw">視点：後ろ</button><button class="sub" id="fin" hidden aria-label="終了して診断">🏁 診断</button><button class="sub" id="zero" aria-label="今の持ち方をハンドルまっすぐにする">⟲ まっすぐ</button><b id="mt"></b><span id="combo"></span><span class="stars" id="live"></span></div>
 <div class="stage"><canvas id="cv" width="360" height="520" aria-label="道路と自車の画面"></canvas>
 <div class="fb" id="fb" role="status" aria-live="polite"></div>
 <div class="wki" id="wki"></div>
 <canvas id="mm" width="150" height="150" hidden aria-label="ミニマップ"></canvas>
 <div class="goal"><span id="gt"></span><div class="pb"><i id="gp"></i></div></div>
 <div class="speed"><span id="spd">0</span> <small>km/h</small></div>
+<!-- スマホ用の操作部品（パソコンでは出ません） -->
+<div class="tc">
+<button class="twk" id="twl" aria-label="左ウインカー" aria-pressed="false">◀</button>
+<button class="twk" id="twr" aria-label="右ウインカー" aria-pressed="false">▶</button>
+<div class="pedal brake" id="pb" role="slider" aria-label="ブレーキ"><i></i><span>ブレーキ</span></div>
+<div class="pedal accel" id="pa" role="slider" aria-label="アクセル"><i></i><span>アクセル</span></div>
+<div class="wheel" id="wh" aria-label="ハンドル"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="50" cy="50" r="9" fill="currentColor"/><path d="M50 59V91M41 50H9M59 50H91" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="8" r="4" fill="#ff9a1a"/></svg></div>
+<div class="rotate">📱 スマホを横向きにして、ハンドルのように両手で持とう</div>
+</div>
 <div class="result" id="res" hidden></div></div>
 <div class="ctl">
 <div class="sens">
@@ -63,13 +72,14 @@
 <!-- ファイルを直して公開するときは、下の ?v= の数字（style.css も）を全部1つ増やす。
      増やさないと、前に開いた人のブラウザに古いファイルが残って、新旧が混ざることがあります。 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="missions.js?v=4"></script>
-<script src="input.js?v=4"></script>
-<script src="cars.js?v=4"></script>
-<script src="render3d.js?v=4"></script>
-<script src="garage.js?v=4"></script>
-<script src="freedrive.js?v=4"></script>
-<script src="coach.js?v=4"></script>
-<script src="main.js?v=4"></script>
+<script src="missions.js?v=5"></script>
+<script src="input.js?v=5"></script>
+<script src="touch.js?v=5"></script>
+<script src="cars.js?v=5"></script>
+<script src="render3d.js?v=5"></script>
+<script src="garage.js?v=5"></script>
+<script src="freedrive.js?v=5"></script>
+<script src="coach.js?v=5"></script>
+<script src="main.js?v=5"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@ function sync(){
   ui.a.value=inp.a*100;ui.b.value=inp.b*100;ui.s.value=inp.s*100;
   $('va').textContent=Math.round(inp.a*100);$('vb').textContent=Math.round(inp.b*100);$('vs').textContent=Math.round(inp.s*100);
 }
-['a','b','s'].forEach(k=>ui[k].addEventListener('input',()=>{if(mode==='sim'){kb=false;inp[k]=ui[k].value/100}}));
+['a','b','s'].forEach(k=>ui[k].addEventListener('input',()=>{if(mode==='sim'||k!=='s'){kb=false;inp[k]=ui[k].value/100}}));
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();keys[k]=true;
   if(e.key.startsWith('Arrow'))e.preventDefault();
@@ -27,28 +27,48 @@ function keyInput(dt){
 const TOUCH=matchMedia('(pointer: coarse)').matches||'ontouchstart' in window;
 /* 操作方法に合った案内を返す：how(キーボードのとき, 指で操作するとき, スマホを傾けるとき) */
 function how(kb,tc,tl){return mode==='dev'?tl:TOUCH?tc:kb}
-const SN0=TOUCH?'スライダー：アクセル・ブレーキ・ハンドルのつまみを指で動かします。ウインカーは下のボタンです。'
+if(TOUCH)document.documentElement.classList.add('touch');   // スマホ用の画面配置（style.css の html.touch）
+else document.querySelectorAll('.hmode [data-mode=sim]').forEach(b=>b.textContent='⌨ キーボード');
+const SN0=TOUCH?'指で操作：画面のハンドルを指で回し、左右のペダルを押します。'
                :'キーボード：↑/W アクセル、↓/S ブレーキ、←→/A D ハンドル、Q/E ウインカー。キーを離すと自動で戻ります。';
+const SN_DEV='スマホを横向きにして両手で持ち、ハンドルのように回すと曲がります。親指で左右のペダルを押します。';
 function setSN(t){document.querySelectorAll('.snote').forEach(e=>e.textContent=t)}   // ホームとミッション画面の両方に出す
 setSN(SN0);
-let oriOn=false,oriGot=false;
-function onOri(ev){
-  if(mode!=='dev'||ev.gamma==null)return;oriGot=true;
-  inp.s=clamp(ev.gamma/30,-1,1);const p=((ev.beta||0)-50)/25;inp.a=clamp(p,0,1);inp.b=clamp(-p,0,1);
+
+/* ---- スマホをハンドルにする ----
+   重力の向きを「画面の面の中の角度」として読み、スタート時（または「まっすぐ」ボタン）の角度からの回転をハンドルにする。
+   画面を手前に向けて、ハンドルのように右に回すと右に曲がる。 */
+const WHEEL_MAX=70;          // この角度（度）回すとハンドルいっぱい。小さいほど敏感
+const WHEEL_DEAD=2;          // これより小さい傾きは0（手のぶれ対策）
+let motOn=false,motGot=false,gx=0,gy=0,phi0=null,phiNow=null;
+function onMotion(e){
+  const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;
+  motGot=true;gx=gx*.75+g.x*.25;gy=gy*.75+g.y*.25;      // なめらかにする
+  if(Math.hypot(gx,gy)<3)return;                         // スマホが寝すぎていると角度が読めない
+  phiNow=Math.atan2(gy,gx);
+  if(phi0===null)phi0=phiNow;
+  if(mode!=='dev')return;
+  let d=wrapDeg((phiNow-phi0)*180/Math.PI);
+  d=Math.abs(d)<WHEEL_DEAD?0:d-Math.sign(d)*WHEEL_DEAD;
+  inp.s=clamp(d/(WHEEL_MAX-WHEEL_DEAD),-1,1);
 }
+const wrapDeg=d=>((d+540)%360)-180;
+function wheelZero(){phi0=phiNow;if(mode==='dev')inp.s=0}  // 今の持ち方を「まっすぐ」にする
 function setMode(m,msg){
   mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
-  ['a','b','s'].forEach(k=>ui[k].disabled=(m==='dev'));
+  document.documentElement.classList.toggle('tilt',m==='dev');
+  ui.s.disabled=(m==='dev');
+  inp.a=inp.b=inp.s=0;
   if(m==='dev'){
-    setSN('スマホを左右に傾けるとハンドル、前に倒すとアクセル、手前に倒すとブレーキです。');
-    const attach=()=>{if(!oriOn){addEventListener('deviceorientation',onOri);oriOn=true}
-      setTimeout(()=>{if(!oriGot&&mode==='dev')setMode('sim','この端末ではセンサーが使えません。スライダーで操作してください。')},2000)};
+    setSN(SN_DEV);phi0=null;
+    const attach=()=>{if(!motOn){addEventListener('devicemotion',onMotion);motOn=true}
+      setTimeout(()=>{if(!motGot&&mode==='dev')setMode('sim','この端末ではセンサーが使えません。画面のハンドルを指で回して操作してください。')},2000)};
     // iPhone は、ボタンを押したときに「動作と方向へのアクセス」の許可をもらう必要がある
-    if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
-      DeviceOrientationEvent.requestPermission()
+    if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
+      DeviceMotionEvent.requestPermission()
         .then(r=>{if(r==='granted')attach();else setMode('sim','センサーが許可されませんでした。使うには、Safari でページを開き直して「許可」を押してください。')})
         .catch(()=>setMode('sim','センサーを開始できませんでした。'));
     }else attach();
-  }else{setSN(msg||SN0);inp.a=inp.b=inp.s=0}
+  }else setSN(msg||SN0);
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));

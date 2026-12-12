@@ -1,0 +1,52 @@
+/* スマホ用の操作部品：左のブレーキペダル・右のアクセルペダル・ウインカーボタン・画面のハンドル。
+   ペダルは親指で押して、上に滑らせるほど深く踏む（離すと0に戻る）。
+   ペダルの重さ（どれだけ滑らせるといっぱいになるか）を変えたいときは PEDAL_TRAVEL。 */
+const PEDAL_TRAVEL=.75;   // ペダルの高さのこの割合だけ上に滑らせると、いっぱいに踏んだことになる
+const PEDAL_START=.08;    // 触れただけのときの踏み具合
+
+/* ---- ペダル ---- */
+function pedal(el,key){
+  let id=null,y0=0;
+  const fill=el.querySelector('i');
+  const set=v=>{inp[key]=v;kb=false};
+  el.addEventListener('pointerdown',e=>{
+    e.preventDefault();id=e.pointerId;y0=e.clientY;try{el.setPointerCapture(id)}catch(_){}el.classList.add('on');set(PEDAL_START);
+  });
+  el.addEventListener('pointermove',e=>{
+    if(e.pointerId!==id)return;
+    const h=el.getBoundingClientRect().height;
+    set(clamp(PEDAL_START+(y0-e.clientY)/(h*PEDAL_TRAVEL),0,1));
+  });
+  const up=e=>{if(e.pointerId!==id)return;id=null;el.classList.remove('on');set(0)};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  return()=>{fill.style.height=Math.round(inp[key]*100)+'%'};
+}
+const drawPa=pedal($('pa'),'a'),drawPb=pedal($('pb'),'b');
+
+/* ---- ウインカー（ゲーム画面の上と同じはたらき） ---- */
+$('twl').onclick=()=>$('wl').click();$('twr').onclick=()=>$('wr').click();
+
+/* ---- 画面のハンドル（センサーを使わないとき、指で回す） ---- */
+const WH=$('wh'),WH_TURN=Math.PI*.75;   // 135°回すとハンドルいっぱい
+let whId=null,whA=0;
+const angleAt=e=>{const r=WH.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))};
+WH.addEventListener('pointerdown',e=>{
+  if(mode==='dev')return;                       // スマホをハンドルにしているときは、見るだけ
+  e.preventDefault();whId=e.pointerId;whA=angleAt(e);try{WH.setPointerCapture(whId)}catch(_){}
+});
+WH.addEventListener('pointermove',e=>{
+  if(e.pointerId!==whId)return;
+  const a=angleAt(e),d=Math.atan2(Math.sin(a-whA),Math.cos(a-whA));whA=a;
+  inp.s=clamp(inp.s+d/WH_TURN,-1,1);kb=false;
+});
+const whUp=e=>{if(e.pointerId===whId)whId=null};
+WH.addEventListener('pointerup',whUp);WH.addEventListener('pointercancel',whUp);
+$('zero').onclick=()=>{wheelZero();const z=$('zero');z.textContent='✓ 合わせた';setTimeout(()=>z.textContent='⟲ まっすぐ',1200)};
+
+/* 毎フレーム：指を離したハンドルは少しずつまっすぐに戻る／見た目を更新 */
+function touchTick(dt){
+  if(!TOUCH)return;
+  if(mode==='sim'&&whId===null&&!kb)inp.s*=Math.max(0,1-2.5*dt);
+  WH.firstElementChild.style.transform='rotate('+(inp.s*135).toFixed(1)+'deg)';
+  drawPa();drawPb();
+}

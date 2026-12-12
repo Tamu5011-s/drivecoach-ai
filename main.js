@@ -1,7 +1,7 @@
 /* 画面の切り替え（メニュー⇔ゲーム）、開始・終了、毎フレームのループ。 */
 /* ファイルがそろっているかの確認（足りないとき、画面の上に知らせます） */
 (function(){
-  const NEED={stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js'};
+  const NEED={stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js',touchTick:'touch.js'};
   const lack=Object.keys(NEED).filter(k=>new Function('return typeof '+k)()==='undefined').map(k=>NEED[k]);
   if(lack.length){const w=document.createElement('div');w.className='gmsg';w.style.cssText='color:var(--bad);margin:12px';
     w.textContent='足りないファイルがあります：'+[...new Set(lack)].join('、')+'（index.html と同じフォルダに置いてください）';document.body.prepend(w)}
@@ -21,7 +21,7 @@ const MI=k=>MS.findIndex(m=>m.k===k);
 /* ゲームを出るとき：フリー走行・苦手克服はホームへ、ミッションはミッション一覧へ */
 function show(g){if(g){hideAll();$('game').hidden=false}else if(isFree(MS[sel].k))showHome();else showMenu()}
 function begin(i){
-  sel=i;const m=MS[i];
+  sel=i;const m=MS[i];if(mode==='dev')wheelZero();   // スタート時の持ち方を「まっすぐ」にする
   S={run:true,v:m.v0,x:0,t:0,good:0,total:0,combo:0,gt:0,maxCombo:0,pa:inp.a,pb:inp.b,jerk:0,scroll:0,curve:0,px:150,py:500,th:0,w:0,off:0};
   const fr=isFree(m.k);
   if(m.k==='weak')weakBegin();
@@ -49,7 +49,7 @@ $('quit').onclick=()=>{S.run=false;show(false);buildList()};
 $('fin').onclick=()=>{if(S.run)finish(true)};
 $('hfree').onclick=()=>begin(MI('free'));$('hweakbtn').onclick=()=>begin(MI('weak'));
 $('vw').onclick=()=>{fpv=!fpv;$('vw').textContent=fpv?'視点：運転席':'視点：後ろ'};
-function setW(v){S.w=v;$('wl').setAttribute('aria-pressed',v<0);$('wr').setAttribute('aria-pressed',v>0)}
+function setW(v){S.w=v;['wl','twl'].forEach(id=>$(id).setAttribute('aria-pressed',v<0));['wr','twr'].forEach(id=>$(id).setAttribute('aria-pressed',v>0))}
 $('wl').onclick=()=>setW(S.w<0?0:-1);$('wr').onclick=()=>setW(S.w>0?0:1);
 
 let last=performance.now();
@@ -59,7 +59,7 @@ function loop(ts){
 }
 function tick(ts){
   const dt=Math.min(.05,(ts-last)/1000||.016);last=ts;
-  keyInput(dt);
+  keyInput(dt);touchTick(dt);
   if(!$('garage').hidden||!$('home').hidden)spin(dt);
   if(!$('game').hidden){
     sync();if(S.run)step(dt);
