@@ -62,7 +62,7 @@ function render(){
   gS.visible=!X;gX.visible=X&&!F;gF.visible=F;goalR.visible=X&&k==='turn'&&MS[sel].dir>0;goalL.visible=X&&k==='turn'&&MS[sel].dir<0;goalSt.visible=k==='stopL';
   if(X){
     car.position.set(S.px,0,S.py);car.rotation.y=-S.th;
-    camTh+=(S.th-camTh)*.12;
+    camTh+=Math.atan2(Math.sin(S.th-camTh),Math.cos(S.th-camTh))*.12;   // 近いほうに回る（南向きで角度が±180°をまたいでも一回転しない）
     if(fpv){
       const fx=Math.sin(S.th),fz=-Math.cos(S.th),rx=Math.cos(S.th),rz=Math.sin(S.th);
       cam.position.set(S.px+rx*E.x+fx*E.z,E.y,S.py+rz*E.x+fz*E.z);cam.lookAt(S.px+rx*E.x+fx*200,E.y-4,S.py+rz*E.x+fz*200);
