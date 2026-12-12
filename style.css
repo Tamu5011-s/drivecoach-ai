@@ -155,3 +155,12 @@ html.rotL #flip,html.rotR #flip{display:inline-block}
 }
 /* ダブルタップでの拡大を止める（input.js でもピンチを止めている） */
 html,body{touch-action:manipulation}
+/* AT車のシフトレバー（フリー走行・苦手克服）：上から P・R・N・D。今のシフトが光る */
+.gear{position:absolute;left:12px;bottom:56px;display:flex;flex-direction:column;gap:3px;padding:5px;border-radius:14px;background:rgba(20,30,40,.6);border:2px solid rgba(255,255,255,.7)}
+.gear[hidden]{display:none}
+.gear button{width:40px;height:32px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:1rem;cursor:pointer;touch-action:manipulation}
+.gear button[aria-pressed="true"]{background:#ffd400;color:#111}
+.gear button[data-g="R"][aria-pressed="true"]{background:#ff6b4a}
+html.touch .gear{left:214px;bottom:60px}
+@media (orientation:portrait){html.touch:not(.rotL):not(.rotR) .gear{bottom:116px}}
+@media (orientation:portrait){html.touch:not(.rotL):not(.rotR) .speed{bottom:280px}}   /* 縦画面ではシフトレバーの上に速度 */

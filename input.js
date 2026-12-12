@@ -10,6 +10,7 @@ function sync(){
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();keys[k]=true;
   if(e.key.startsWith('Arrow'))e.preventDefault();
+  if(!$('game').hidden&&typeof shift==='function'&&S.gear){const i=GEARS.indexOf(S.gear);if(k==='z')shift(GEARS[Math.max(0,i-1)]);if(k==='x')shift(GEARS[Math.min(3,i+1)])}
   if(!$('game').hidden){if(k==='q')$('wl').click();if(k==='e')$('wr').click();if(k==='v')$('vw').click()}
 });
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
@@ -30,7 +31,7 @@ function how(kb,tc,tl){return mode==='dev'?tl:TOUCH?tc:kb}
 if(TOUCH)document.documentElement.classList.add('touch');   // スマホ用の画面配置（style.css の html.touch）
 else document.querySelectorAll('.hmode [data-mode=sim]').forEach(b=>b.textContent='⌨ キーボード');
 const SN0=TOUCH?'指で操作：画面のハンドルを指で回し、左右のペダルを押します。'
-               :'キーボード：↑/W アクセル、↓/S ブレーキ、←→/A D ハンドル、Q/E ウインカー。キーを離すと自動で戻ります。';
+               :'キーボード：↑/W アクセル、↓/S ブレーキ、←→/A D ハンドル、Q/E ウインカー、Z/X シフト（P・R・N・D）。キーを離すと自動で戻ります。';
 const SN_DEV='スマホを横向きにして両手で持ち、ハンドルのように回すと曲がります。親指で左右のペダルを押します。iPhone は「画面縦向きのロック」をオンにしておくと、ハンドルを大きく切っても画面が回りません。';
 function setSN(t){document.querySelectorAll('.snote').forEach(e=>e.textContent=t)}   // ホームとミッション画面の両方に出す
 setSN(SN0);

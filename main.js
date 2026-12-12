@@ -27,7 +27,7 @@ function begin(i){
   if(m.k==='weak')weakBegin();
   else if(fr){S.px=FD.G[1]-FD.LANE;S.py=FD.G[2]+FD.SP/2;freeBegin()}
   $('fin').hidden=!fr;$('mm').hidden=!fr;
-  $('mt').textContent=m.n;$('gt').textContent=m.g;$('res').hidden=true;$('lim').hidden=true;setW(0);camTh=0;show(true);
+  $('mt').textContent=m.n;$('gt').textContent=m.g;$('res').hidden=true;$('lim').hidden=true;$('gear').hidden=!fr;setW(0);camTh=0;show(true);
   say(m.k==='weak'?S.F.note:fr?'AIコーチ：準備OK。左側通行で、信号・標識・制限速度を守って街を走ろう。':m.k==='turn'?'交差点が近づいたら、ウインカーと減速を。':'スタート！','');
 }
 function finish(ok){

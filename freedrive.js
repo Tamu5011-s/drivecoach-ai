@@ -199,7 +199,7 @@ function freeBegin(nNpc){
        sigRun:0,stopRun:0,cent:0,centRun:0,roll:0,rolling:false,rail:0,railCD:0,parks:0,parkT:0,lim:FD.LIM,apN:'',apV:99,passT:0,
        inX:false,thIn:0,vMaxX:0,lastW:0,lastWt:-99,harshCD:0,hitCD:0,note:'',noteGood:true,noteT:0,tip:0};
   npcs.forEach(n=>{n.g.position.set(n.x,0,n.z);n.g.rotation.y=-n.th});
-  updSig();lotReset();S.y=0;S.pitch=0;
+  updSig();lotReset();S.y=0;S.pitch=0;S.gear='P';gearUI();
 }
 /* 交差点(i,j)の中に、me と向きのちがう車（自分の車も）がいるか。r を広げると「近づいてくる車」も見る */
 function crossBusy(me,i,j,r){
@@ -280,6 +280,20 @@ function nextCross(){const c=crossNext();return c?c.al:1e9}
 const myAxis=()=>Math.abs(Math.sin(S.th))>Math.abs(Math.cos(S.th))?'h':'v';
 
 /* ---- AIコーチ：毎フレーム、運転を見てアドバイスを選ぶ ---- */
+/* ---- AT車のシフトレバー（P・R・N・D） ----
+   P＝駐車（動かない）、R＝バック、N＝ニュートラル（力が伝わらない）、D＝前に進む。
+   現実と同じく、P から出すときはブレーキを踏む。R・P に入れる／R から出すときは、止まってから。 */
+const GEARS=['P','R','N','D'];
+function gearUI(){document.querySelectorAll('#gear button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===S.gear))}
+function shift(g){
+  if(!S||!S.F||!GEARS.includes(g)||g===S.gear)return;
+  const moving=Math.abs(S.v)>2;
+  if(S.gear==='P'&&inp.b<.1){coachNote('Pから動かすときは、ブレーキを踏んだままシフトを入れよう。',false);return}
+  if(moving&&(g==='P'||g==='R'||S.gear==='R')){coachNote('車が止まってから、シフトを'+g+'に入れよう。',false);return}
+  S.gear=g;gearUI();
+  if(g==='R')coachNote('R（バック）：後ろをよく見て、ゆっくり下がろう。',true);
+}
+document.querySelectorAll('#gear button').forEach(b=>b.onclick=()=>shift(b.dataset.g));
 function coachNote(t,good){S.F.note=t;S.F.noteGood=good;S.F.noteT=2.8}
 function stepF(dt){
   const F=S.F,a=inp.a,b=inp.b,s=inp.s;
@@ -292,10 +306,15 @@ function stepF(dt){
   const slope=Math.abs(pitch)>.015;
   // アクセル・空気の抵抗・坂の重さで速さが変わり、ブレーキは止まる向きにだけ効く。
   // 坂ではブレーキをはなすと後ろに下がる（坂道発進の練習）
-  let v=S.v+(7*a-.6*S.v/30-HL.G*Math.sin(pitch))*dt;
+  // シフト：D は前へ、R は後ろへ（バックはゆっくり）、N・P はアクセルが効かない。P は車をとめておく
+  // クリープ：AT車は D・R でブレーキをはなすと、アクセルなしでもゆっくり動き出す（駐車のときに使う）
+  const creep=S.gear==='D'&&S.v<6?2.2:S.gear==='R'&&S.v>-5?-2.2:0;
+  const drive=(S.gear==='D'?7*a:S.gear==='R'?-4.5*a:0)+creep;
+  let v=S.v+(drive-.6*S.v/30-HL.G*Math.sin(pitch))*dt;
   const bd=12*b*dt;if(v>0)v=Math.max(0,v-bd);else if(v<0)v=Math.min(0,v+bd);
-  if(!slope&&v<0)v=0;
-  S.v=clamp(v,-10,60);
+  if(!slope&&S.gear!=='R'&&v<0)v=0;
+  if(S.gear==='P')v=0;
+  S.v=clamp(v,S.gear==='R'?-12:-10,60);
   const g=clamp(1-(Math.abs(S.v)-22)/20,.3,1);
   S.th=wrapA(S.th+s*g*S.v*.09*dt);
   const px0=S.px,py0=S.py,sp=S.v*1.8*dt;S.px+=Math.sin(S.th)*sp;S.py-=Math.cos(S.th)*sp;F.dist+=Math.abs(sp);
@@ -312,9 +331,9 @@ function stepF(dt){
   if(R.hill||R.lot)F.lim=FD.LIM;
   else if(R.onV&&!R.onH)F.lim=limAt(R.gx,S.py);else if(R.onH&&!R.onV)F.lim=limAt(R.gz,S.px);
   // 坂で後ろに下がった
-  if(S.v<-1.5){if(!F.rolling){F.rolling=true;F.roll++;coachNote('坂道で後ろに下がっています！止まるときは、ブレーキを踏んだままにしよう。',false)}}
-  else if(S.v>=0)F.rolling=false;
-  // 駐車場：緑の枠に、前向きにまっすぐ止めて1秒
+  if(S.v<-1.5&&S.gear!=='R'){if(!F.rolling){F.rolling=true;F.roll++;coachNote('坂道で後ろに下がっています！止まるときは、ブレーキを踏んだままにしよう。',false)}}
+  else if(S.v>=0||S.gear==='R')F.rolling=false;
+  // 駐車場：緑の枠に、まっすぐ止めて1秒（前向きでもバックでも）
   if(R.lot&&lotIn()&&Math.abs(S.v)<1){
     F.parkT+=dt;
     if(F.parkT>1){F.parks++;F.parkT=0;coachNote('駐車成功！枠の中にまっすぐ止められました。次の緑の枠にも挑戦しよう。',true);
@@ -384,8 +403,12 @@ function stepF(dt){
   const ahead=!R.inX&&nx>FD.HALF&&nx<FD.HALF+190;
   if(F.hitCD>0){good=false;msg='ぶつかりました！まわりの車をよく見て。'}
   else if(F.noteT>0){good=F.noteGood;msg=F.note}
-  else if(!R.on&&S.v>1){good=false;msg='道路からはみ出しています。'}
-  else if(S.v<-1.5){good=false;msg='後ろに下がっています！ブレーキを踏もう。'}
+  else if(!R.on&&Math.abs(S.v)>1){good=false;msg='道路からはみ出しています。'}
+  else if(S.v<-1.5&&S.gear!=='R'){good=false;msg='後ろに下がっています！ブレーキを踏もう。'}
+  else if(S.gear==='R'&&S.v<-8){good=false;msg='バックはもっとゆっくり。ブレーキで調整しよう。'}
+  else if(S.gear==='R')msg=S.v<-.5?'バック中：うしろと左右をよく見て、ゆっくり下がろう。':'R（バック）：ブレーキをゆるめるとゆっくり下がります。アクセルは少しだけ。';
+  else if(S.gear!=='D'&&a>.1){good=false;msg='シフトが'+S.gear+'なので進みません。ブレーキを踏んで、シフトをDに入れよう。'}
+  else if(S.gear==='P')msg='シフトはP（駐車）。ブレーキを踏んだまま、シフトをDに入れて発進しよう。'+how('（Xキーで下げる）','（左のシフトのDを押す）','（シフトのDを押す）');
   else if(R.lot&&S.v>15){good=false;msg='駐車場ではゆっくり（10km/hくらい）走ろう。'}
   else if(F.wrongRun>.6){good=false;msg=F.passT>=10?'追い越しが終わったら、左側の車線に戻ろう。':'右側を走っています！日本は左側通行です。'}
   else if(passOK)msg='追い越し中：対向車に注意して、追い越したら左の車線に戻ろう。';
@@ -397,12 +420,12 @@ function stepF(dt){
   else if(ahead&&nl==='y'&&S.v>3)msg='黄色信号。止まれるなら、停止線で止まろう。';
   else if(ahead&&nk==='T'&&stopAxis(cn.i,cn.j)===ax)msg=S.v<1?'止まれたね。左右を見て、安全なら発進しよう。':'この先「止まれ」。停止線でいったん止まろう。';
   else if(ahead&&S.v>25)msg='この先、交差点。曲がるなら減速とウインカーを。';
-  else if(R.lot)msg=F.parkT>0?'そのまま止まって…':'駐車場：緑の枠に、前から入れてまっすぐ止めよう（前向き駐車）。';
+  else if(R.lot)msg=F.parkT>0?'そのまま止まって…':'駐車場：緑の枠にまっすぐ止めよう。前から入れても、R（バック）で入れてもOK。';
   else if(pitch>.03&&Math.abs(S.v)<1)msg='坂道で停止中：ブレーキを踏んだまま。発進は、ブレーキからアクセルへすばやく踏みかえよう。';
   else if(pitch<-.04&&S.v>F.lim-4)msg='下り坂はスピードが出やすい。ブレーキで調整しよう。';
   else if(R.hill&&S.v>26&&hillTurnAhead(R.hill,S.th)>.45)msg='この先、急カーブ。カーブの手前で減速しよう。';
   else if(R.hill&&S.v>3)msg='くねくね道：黄色の中央線ははみ出し禁止。左の車線をキープしよう。';
-  else if(S.v<1)msg='AIコーチ：アクセルで発進しよう。'+how('（↑キー／Wキー）','（右のアクセルペダルを親指で押す）','（右のアクセルペダルを親指で押す）');
+  else if(S.v<1)msg='AIコーチ：ブレーキをゆるめるとゆっくり動き出します（クリープ）。アクセルで発進しよう。'+how('（↑キー／Wキー）','（右のアクセルペダルを親指で押す）','（右のアクセルペダルを親指で押す）');
   else{
     const T=['AIコーチ：いい運転です。左側の車線をキープできています。','AIコーチ：スピードもちょうどいいです。',
              'AIコーチ：まわりの車の動きもよく見えています。','AIコーチ：交差点で曲がってみよう。'+how('Q/Eでウインカー。','曲がる前にウインカーボタンを。','曲がる前にウインカーボタンを。'),

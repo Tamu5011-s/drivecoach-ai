@@ -161,7 +161,8 @@ function lotPick(free){
 function lotIn(){
   if(!lotGoal)return false;
   const g=lotGoal,dx=S.px-g.x,dz=S.py-g.z;
-  return Math.abs(dx)<14&&Math.abs(dz)<10&&Math.abs(wrapA(S.th-g.th))<.22;
+  const e=Math.abs(wrapA(S.th-g.th));   // 前向き（e≈0）でも、バック駐車（e≈π）でもOK
+  return Math.abs(dx)<14&&Math.abs(dz)<10&&(e<.22||e>Math.PI-.22);
 }
 /* 山道で、この先（約100先）どれだけ道が曲がっているか（ラジアン）。th は車の向き */
 function hillTurnAhead(h,th){
