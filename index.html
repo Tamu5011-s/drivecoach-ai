@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DriveCoach">
 <title>DriveCoach AI 3D</title>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div id="home">
@@ -49,7 +49,7 @@
 <div class="wki" id="wki"></div>
 <canvas id="mm" width="150" height="150" hidden aria-label="ミニマップ"></canvas>
 <div class="goal"><span id="gt"></span><div class="pb"><i id="gp"></i></div></div>
-<div class="speed"><span id="spd">0</span> <small>km/h</small></div>
+<div class="speed"><b class="lim" id="lim" hidden aria-label="制限速度"></b><span id="spd">0</span> <small>km/h</small></div>
 <!-- スマホ用の操作部品（パソコンでは出ません） -->
 <div class="tc">
 <button class="twk" id="twl" aria-label="左ウインカー" aria-pressed="false">◀</button>
@@ -72,14 +72,14 @@
 <!-- ファイルを直して公開するときは、下の ?v= の数字（style.css も）を全部1つ増やす。
      増やさないと、前に開いた人のブラウザに古いファイルが残って、新旧が混ざることがあります。 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="missions.js?v=9"></script>
-<script src="input.js?v=9"></script>
-<script src="touch.js?v=9"></script>
-<script src="cars.js?v=9"></script>
-<script src="render3d.js?v=9"></script>
-<script src="garage.js?v=9"></script>
-<script src="freedrive.js?v=9"></script>
-<script src="coach.js?v=9"></script>
-<script src="main.js?v=9"></script>
+<script src="missions.js?v=10"></script>
+<script src="input.js?v=10"></script>
+<script src="touch.js?v=10"></script>
+<script src="cars.js?v=10"></script>
+<script src="render3d.js?v=10"></script>
+<script src="garage.js?v=10"></script>
+<script src="freedrive.js?v=10"></script>
+<script src="coach.js?v=10"></script>
+<script src="main.js?v=10"></script>
 </body>
 </html>

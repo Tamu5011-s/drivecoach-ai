@@ -146,3 +146,10 @@ html.rotL #game{transform:rotate(-90deg) translateX(-100%);padding-left:env(safe
 html.rotL .rotate,html.rotR .rotate{display:none!important}
 html.rotL.touch .speed,html.rotR.touch .speed{bottom:60px}
 html.rotL #flip,html.rotR #flip{display:inline-block}
+/* フリー走行：今の道路の制限速度（速度の横の丸い標識） */
+.lim{display:inline-block;width:2.1em;height:2.1em;line-height:1.75em;margin-right:.35em;border:.18em solid #d21f1f;border-radius:50%;background:#fff;color:#1d4fa3;font-size:.62em;text-align:center;vertical-align:.35em;text-shadow:none}
+/* 縦画面で指で操作するとき：Safari の下のタブバー（とホームに戻るスワイプ）にペダルがかからないよう、操作部品を上げる */
+@media (orientation:portrait){
+  html.touch:not(.rotL):not(.rotR) .tc{bottom:56px}
+  html.touch:not(.rotL):not(.rotR) .goal{bottom:66px}
+}

@@ -32,7 +32,7 @@ function weakTop(){
 function weakFromDrive(skip){
   const F=S.F,T=S.total;if(!F||T<20)return;           // 20秒未満は少なすぎるので記録しない
   const v={
-    pedal:F.harsh/(T/60)/4,                             // 1分あたり4回で最大
+    pedal:F.harsh/(T/60)/4+((F.sigRun||0)+(F.stopRun||0))*.25,   // 急な操作は1分あたり4回で最大。信号無視・一時不停止も「止まる」の苦手
     speed:F.spd/T*4,
     lane:(F.wrong+F.off)/T*4,
     dist:F.tail/T*5+F.hits*.3
@@ -57,7 +57,7 @@ function weakBegin(){
   if(noData)focus=['turn','pedal'];
   S.W={focus,noData,ti:0,task:null,gap:2.5,res:{},before:{}};
   focus.forEach(k=>{S.W.res[k]={ok:0,ng:0};S.W.before[k]=weak[k]?weak[k].v:null});
-  S.px=-200-FD.LANE;S.py=480;
+  S.px=FD.G[1]-FD.LANE;S.py=FD.G[2]+FD.SP/2;
   freeBegin(focus.includes('dist')?14:FD.NPC);       // 車間が苦手なら、まわりの車を多くする
   const names=focus.map(k=>'「'+WK[k].n+'」').join('と');
   coachNote(noData?'AIコーチ：まだデータが少ないので、基本の'+names+'から練習しよう！'
@@ -125,7 +125,7 @@ function stepW(dt){
         }
       }
       if(t.dir!==null){
-        const c=crossAhead();t.p=F.inX?.8:c?clamp(1-(c.al-FD.HALF)/400,0,.7):.7;
+        const c=crossAhead();t.p=F.inX?.8:c?clamp(1-(c.al-FD.HALF)/FD.SP,0,.7):.7;
         if(F.turns>pre.turns){
           const d=Math.sign(wrapA(S.th-F.thIn));
           if(d!==t.dir)endTask(false,'AIコーチ：逆に曲がりました。次は'+(t.dir>0?'右':'左')+'を意識しよう。');

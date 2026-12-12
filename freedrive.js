@@ -1,95 +1,233 @@
-/* フリー走行（AIコーチつき）。街の道路・まわりの車（AI）・運転のチェック・診断はここ。
+/* フリー走行（AIコーチつき）。街の道路・信号・標識・まわりの車（AI）・運転のチェック・診断はここ。
    座標：x=東、z=南（マイナスが北）。車は th=0 で北向き、th が増えると右に回る。
-   道路は G の位置に縦横に通っていて、日本と同じ左側通行です。 */
+   道路は G の位置に縦横に通っていて、日本と同じ左側通行です。
+   交差点の種類：まん中の4つ＝信号、外周の丁字路＝つき当たる側に「止まれ」、四すみ＝カーブ。
+   制限速度：外周の道路は40km/h、内側の道路は30km/h（道ばたの標識と、速度の横の丸い表示）。 */
 const FD={
-  G:[-600,-200,200,600],   // 道路の中心線の位置（縦も横も同じ）
+  G:[-1050,-350,350,1050], // 道路の中心線の位置（縦も横も同じ）。間を広くすると直線が長くなり、追い越ししやすい
+  SP:700,                  // 交差点と交差点の間の長さ（G の間隔と同じにする）
   HALF:60,                 // 道路の半分の幅（片側1車線）
   LANE:30,                 // 車線の中心までの距離
-  EDGE:660,                // 街の端
-  LIMIT:40,                // 制限速度 km/h
-  NPC:8,                   // まわりの車の台数
-  MIN_TIME:60              // コインがもらえる最低走行時間（秒）
+  EDGE:1110,               // 街の端
+  LIM_OUT:40,LIM_IN:30,    // 制限速度 km/h（外周／内側）
+  NPC:10,                  // まわりの車の台数
+  CYC:[9,2.5,1.5],         // 信号の長さ（秒）：青・黄・両方赤
+  MIN_TIME:60,             // コインがもらえる最低走行時間（秒）
+  clock:0
 };
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const nearG=v=>FD.G.reduce((p,g)=>Math.abs(v-g)<Math.abs(v-p)?g:p,FD.G[0]);
+const gIdx=v=>FD.G.indexOf(nearG(v));
+const limOf=g=>(g===FD.G[0]||g===FD.G[FD.G.length-1])?FD.LIM_OUT:FD.LIM_IN;   // その道路の制限速度
+const isEdge=i=>i===0||i===FD.G.length-1;
+/* 交差点の種類：'sig'＝信号、'T'＝丁字路（止まれ）、'corner'＝四すみ */
+const kindOf=(i,j)=>isEdge(i)&&isEdge(j)?'corner':!isEdge(i)&&!isEdge(j)?'sig':'T';
+/* 丁字路で「止まれ」がある向き（'h'＝東西に走る車、'v'＝南北に走る車） */
+const stopAxis=(i,j)=>isEdge(i)?'h':'v';
+/* 信号の色：'g' 青、'y' 黄、'r' 赤。ax は走る向き（'v' 南北／'h' 東西） */
+const PER=2*(FD.CYC[0]+FD.CYC[1]+FD.CYC[2]);
+function light(i,j,ax){
+  let p=(FD.clock+((i+j)%2)*PER/4)%PER;          // 交差点ごとに少しずらす
+  if(ax==='h')p=(p+PER/2)%PER;
+  return p<FD.CYC[0]?'g':p<FD.CYC[0]+FD.CYC[1]?'y':'r';
+}
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
 
 /* ---- 街をつくる ---- */
 const gF=new THREE.Group();scene.add(gF);gF.visible=false;
 box(4000,1,4000,M_GRASS,0,-.5,0,gF);
+const M_POLE=mat(0x7b8590),M_HOUSE=mat(0x2b3137);
+function signMat(draw){
+  const c=document.createElement('canvas');c.width=c.height=128;draw(c.getContext('2d'));
+  return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true});
+}
+const M_STOP=signMat(x=>{   // 止まれ（赤い逆三角）
+  x.fillStyle='#d21f1f';x.strokeStyle='#fff';x.lineWidth=7;x.lineJoin='round';
+  x.beginPath();x.moveTo(6,12);x.lineTo(122,12);x.lineTo(64,120);x.closePath();x.fill();x.stroke();
+  x.fillStyle='#fff';x.font='bold 30px sans-serif';x.textAlign='center';x.fillText('止まれ',64,56);
+});
+const M_LIM={};
+[FD.LIM_IN,FD.LIM_OUT].forEach(v=>M_LIM[v]=signMat(x=>{   // 最高速度（赤い丸に青い数字）
+  x.fillStyle='#fff';x.beginPath();x.arc(64,64,60,0,7);x.fill();
+  x.strokeStyle='#d21f1f';x.lineWidth=14;x.beginPath();x.arc(64,64,52,0,7);x.stroke();
+  x.fillStyle='#1d4fa3';x.font='bold 58px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(v,64,68);
+}));
+/* 標識を1本立てる：(x,z) に、走ってくる車（向き dx,dz）のほうを向けて */
+function sign(m,x,z,dx,dz,w,h){
+  box(2.5,h,2.5,M_POLE,x,h/2,z,gF);
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(w,w),m);
+  p.position.set(x,h+w/2-2,z);p.rotation.y=Math.atan2(-dx,-dz);gF.add(p);
+}
+const SIGS=[];   // 信号：{i,j,v:{g,y,r},h:{g,y,r},st}
+const LAMP_ON={g:0x19d27a,y:0xffc21a,r:0xff3b30},LAMP_OFF=0x1b2228;
 (function buildTown(){
-  const L=FD.EDGE*2,near=v=>FD.G.some(g=>Math.abs(v-g)<FD.HALF+6);
+  const L=FD.EDGE*2,H=FD.HALF,near=v=>FD.G.some(g=>Math.abs(v-g)<H+6);
   FD.G.forEach(g=>{
-    box(FD.HALF*2,.6,L,M_ROAD,g,.3,0,gF);           // 縦の道路
-    box(L,.62,FD.HALF*2,M_ROAD,0,.31,g,gF);          // 横の道路
+    box(H*2,.6,L,M_ROAD,g,.3,0,gF);                 // 縦の道路
+    box(L,.62,H*2,M_ROAD,0,.31,g,gF);                // 横の道路
     for(let t=-FD.EDGE;t<FD.EDGE;t+=30){
       if(near(t+8))continue;
-      box(3,.3,16,M_WHITE,g,.66,t+8,gF);            // 中央線（縦）
+      box(3,.3,16,M_WHITE,g,.66,t+8,gF);            // 中央線（縦）：白い破線＝はみ出して追い越してよい
       box(16,.3,3,M_WHITE,t+8,.66,g,gF);            // 中央線（横）
     }
   });
-  // 建物と公園（ブロックごと）
+  // 交差点ごとに、信号・止まれ・停止線・制限速度の標識
+  FD.G.forEach((X,i)=>FD.G.forEach((Z,j)=>{
+    const k=kindOf(i,j);
+    let S0=null;
+    if(k==='sig'){
+      const lm=()=>({g:new THREE.MeshBasicMaterial({color:LAMP_OFF}),y:new THREE.MeshBasicMaterial({color:LAMP_OFF}),r:new THREE.MeshBasicMaterial({color:LAMP_OFF})});
+      S0={i,j,v:lm(),h:lm(),st:{v:'',h:''}};SIGS.push(S0);
+    }
+    DIRS.forEach(([dx,dz])=>{
+      // この交差点に (dx,dz) 向きで入ってくる車線。左＝(dz,-dx)
+      const ii=i-dx,jj=j-dz;if(ii<0||jj<0||ii>=FD.G.length||jj>=FD.G.length)return;   // その方向に道がない
+      const lx=dz,lz=-dx,ax=dx?'h':'v';
+      const stopLine=()=>box(dx?4:H,.3,dx?H:4,M_WHITE,X-dx*(H+6)+lx*H/2,.67,Z-dz*(H+6)+lz*H/2,gF);
+      if(k==='sig'){
+        stopLine();
+        const hx=X+dx*(H+4)+lx*FD.LANE,hz=Z+dz*(H+4)+lz*FD.LANE,px=X+dx*(H+4)+lx*(H+6),pz=Z+dz*(H+4)+lz*(H+6);
+        box(3,46,3,M_POLE,px,23,pz,gF);                                                   // 柱
+        const al=H+6-FD.LANE;box(dx?2:al,2,dx?al:2,M_POLE,(px+hx)/2,44,(pz+hz)/2,gF);      // 腕
+        box(dx?4:34,12,dx?34:4,M_HOUSE,hx,40,hz,gF);                                       // 信号の箱
+        const M=S0[ax];
+        [['g',11],['y',0],['r',-11]].forEach(([c,o])=>                                     // 左から青・黄・赤
+          box(dx?1:8,8,dx?8:1,M[c],hx+lx*o-dx*2.3,40,hz+lz*o-dz*2.3,gF));
+      }else if(k==='T'&&stopAxis(i,j)===ax){
+        stopLine();
+        sign(M_STOP,X-dx*(H+14)+lx*(H+9),Z-dz*(H+14)+lz*(H+9),dx,dz,18,22);
+      }
+    });
+    // 交差点を出たところに、その先の道の制限速度
+    DIRS.forEach(([dx,dz])=>{
+      const ii=i+dx,jj=j+dz;if(ii<0||jj<0||ii>=FD.G.length||jj>=FD.G.length)return;
+      const lx=dz,lz=-dx,lim=dx?limOf(Z):limOf(X);
+      sign(M_LIM[lim],X+dx*(H+60)+lx*(H+9),Z+dz*(H+60)+lz*(H+9),dx,dz,16,22);
+    });
+  }));
+  // 建物と公園（ブロックごと。ブロックのふちに並べる）
   const C=[0xb8a99a,0x9fb3c8,0xc4b7a6,0xa8b8a0,0xd9c7a1,0x8fa1b3,0xc9b2b2];
   let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
-  [-400,0,400].forEach(bx=>[-400,0,400].forEach(bz=>{
+  const B=[];for(let a=0;a<FD.G.length-1;a++)B.push((FD.G[a]+FD.G[a+1])/2);
+  const O=[-215,-75,75,215];
+  B.forEach(bx=>B.forEach(bz=>{
     if(bx===0&&bz===0){                              // まんなかは公園
-      box(240,.8,240,mat(0x6fa86a),0,.4,0,gF);
-      for(let i=0;i<10;i++){const a=i/10*Math.PI*2;box(14,34,14,M_TREE,Math.cos(a)*80,17,Math.sin(a)*80,gF)}
+      box(560,.8,560,mat(0x6fa86a),0,.4,0,gF);
+      for(let i=0;i<16;i++){const a=i/16*Math.PI*2;box(16,36,16,M_TREE,Math.cos(a)*190,18,Math.sin(a)*190,gF)}
       return;
     }
-    for(const ox of[-65,65])for(const oz of[-65,65]){
-      const h=30+Math.floor(rnd()*90);box(100,h,100,mat(C[Math.floor(rnd()*C.length)]),bx+ox,h/2,bz+oz,gF);
-    }
+    O.forEach(ox=>O.forEach(oz=>{
+      if(Math.abs(ox)<200&&Math.abs(oz)<200)return; // 中は見えないので置かない
+      const h=30+Math.floor(rnd()*90);box(110,h,110,mat(C[Math.floor(rnd()*C.length)]),bx+ox,h/2,bz+oz,gF);
+    }));
   }));
 })();
+/* 信号の色を表示に反映（変わったときだけ） */
+function updSig(){
+  SIGS.forEach(s=>['v','h'].forEach(ax=>{
+    const c=light(s.i,s.j,ax);if(s.st[ax]===c)return;s.st[ax]=c;
+    ['g','y','r'].forEach(k=>s[ax][k].color.setHex(k===c?LAMP_ON[k]:LAMP_OFF));
+  }));
+}
 
-/* ---- まわりの車（AI）：交差点ごとに「直進・左折・右折」を自分で選び、前に車がいると減速する ---- */
+/* ---- まわりの車（AI） ----
+   交差点ごとに「直進・左折・右折」を自分で選ぶ。
+   ・同じ向きの前の車（と自分の車）には車間をあけてついていく
+   ・信号が赤・黄なら停止線で止まる。「止まれ」では一度止まって、左右があいてから進む
+   ・交差点の中にちがう向きの車がいるときは、入らずに待つ（ぶつかり合って動けなくなるのを防ぐ） */
 let npcs=[];
 function npcPos(n){
   const a={x:FD.G[n.i],z:FD.G[n.j]},b={x:FD.G[n.ti],z:FD.G[n.tj]};
   const dx=Math.sign(b.x-a.x),dz=Math.sign(b.z-a.z);
   return{x:a.x+(b.x-a.x)*n.t+dz*FD.LANE,z:a.z+(b.z-a.z)*n.t-dx*FD.LANE,dx,dz};   // 左側の車線（進行方向の左＝(dz,-dx)）
 }
-function npcNext(n){
-  const opts=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[n.ti+a,n.tj+b])
-    .filter(([i,j])=>i>=0&&j>=0&&i<4&&j<4&&!(i===n.i&&j===n.j));
-  const dx=n.ti-n.i,dz=n.tj-n.j,w=opts.map(([i,j])=>(i-n.ti===dx&&j-n.tj===dz)?3:1);   // 直進しやすい
+/* (i,j)→(ti,tj) と走ってきた車が、(ti,tj) の交差点でどこへ行くかを選ぶ（直進しやすい） */
+function pickNext(i,j,ti,tj){
+  const N=FD.G.length;
+  const opts=DIRS.map(([a,b])=>[ti+a,tj+b]).filter(([a,b])=>a>=0&&b>=0&&a<N&&b<N&&!(a===i&&b===j));
+  const dx=ti-i,dz=tj-j,w=opts.map(([a,b])=>(a-ti===dx&&b-tj===dz)?3:1);
   let r=Math.random()*w.reduce((a,b)=>a+b,0),k=0;while(r>w[k]){r-=w[k];k++}
-  n.i=n.ti;n.j=n.tj;[n.ti,n.tj]=opts[k];
+  return opts[k];
+}
+/* 次の交差点で右折するか（行き先は手前で決めておく。右折する車は、対向車に道をゆずる） */
+const turnsRight=n=>{const ax=n.ti-n.i,az=n.tj-n.j,bx=n.nx[0]-n.ti,bz=n.nx[1]-n.tj;return ax*bz-az*bx>0};
+function npcNext(n){
+  n.i=n.ti;n.j=n.tj;[n.ti,n.tj]=n.nx;n.nx=pickNext(n.i,n.j,n.ti,n.tj);n.stopped=false;n.wait=0;
+}
+/* 右折する n の前に、対向車（交差点の中、またはもうすぐ入ってくる車）がいるか */
+function oncoming(n){
+  const X=FD.G[n.ti],Z=FD.G[n.tj];
+  const opp=(x,z,t,v)=>Math.cos(t-n.th)<-.7&&Math.hypot(x-X,z-Z)<FD.HALF+90&&(v>3||Math.hypot(x-X,z-Z)<FD.HALF);
+  return opp(S.px,S.py,S.th,S.v*1.8)||npcs.some(o=>o!==n&&opp(o.x,o.z,o.th,o.v)&&!(o.i===n.ti&&o.j===n.tj&&o.t>.08));   // 交差点を出ていった車は除く
 }
 function freeBegin(nNpc){
-  npcs.forEach(n=>gF.remove(n.g));npcs=[];
-  const pool=CARS.filter(c=>c.id!==CAR.id);
+  npcs.forEach(n=>gF.remove(n.g));npcs=[];FD.clock=0;
+  const pool=CARS.filter(c=>c.id!==CAR.id),N=FD.G.length;
   let tries=0;
-  while(npcs.length<(nNpc||FD.NPC)&&tries++<200){
-    const i=Math.floor(Math.random()*4),j=Math.floor(Math.random()*4);
-    const nb=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[i+a,j+b]).filter(([a,b])=>a>=0&&b>=0&&a<4&&b<4);
+  while(npcs.length<(nNpc||FD.NPC)&&tries++<300){
+    const i=Math.floor(Math.random()*N),j=Math.floor(Math.random()*N);
+    const nb=DIRS.map(([a,b])=>[i+a,j+b]).filter(([a,b])=>a>=0&&b>=0&&a<N&&b<N);
     const [ti,tj]=nb[Math.floor(Math.random()*nb.length)];
-    const n={i,j,ti,tj,t:Math.random()*.8,v:0,vmax:44+Math.random()*12};
+    const n={i,j,ti,tj,nx:pickNext(i,j,ti,tj),t:.15+Math.random()*.65,v:0,vf:.72+Math.random()*.2,stopped:false,wait:0};
     const p=npcPos(n);
-    if(Math.hypot(p.x-S.px,p.z-S.py)<260)continue;                                  // 自分の近くには出さない
-    if(npcs.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<120))continue;
+    if(Math.hypot(p.x-S.px,p.z-S.py)<300)continue;                                  // 自分の近くには出さない
+    if(npcs.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<150))continue;
     const def=pool[npcs.length%pool.length];
     n.g=new THREE.Group();def.build(n.g,{'-1':[],'1':[]});gF.add(n.g);
     n.x=p.x;n.z=p.z;n.th=Math.atan2(p.dx,-p.dz);
     npcs.push(n);
   }
   S.F={spd:0,wrong:0,wrongRun:0,off:0,tail:0,harsh:0,noSig:0,fastTurn:0,hits:0,turns:0,goodTurns:0,dist:0,
+       sigRun:0,stopRun:0,lim:FD.LIM_IN,apN:'',apV:99,passT:0,
        inX:false,thIn:0,vMaxX:0,lastW:0,lastWt:-99,harshCD:0,hitCD:0,note:'',noteGood:true,noteT:0,tip:0};
   npcs.forEach(n=>{n.g.position.set(n.x,0,n.z);n.g.rotation.y=-n.th});
+  updSig();
+}
+/* 交差点(i,j)の中に、me と向きのちがう車（自分の車も）がいるか。r を広げると「近づいてくる車」も見る */
+function crossBusy(me,i,j,r){
+  const X=FD.G[i],Z=FD.G[j],th=me.th,mi=npcs.indexOf(me);
+  const hit=(x,z,t,rr)=>Math.abs(x-X)<rr&&Math.abs(z-Z)<rr&&Math.abs(Math.cos(t-th))<.7;   // 横切る向き・曲がっている途中の車
+  // 同時に入りそうなときは、番号の小さい車（で、動いている車）を先に行かせる（おたがいに待ち続けないように）
+  return hit(S.px,S.py,S.th,r)||npcs.some((o,k)=>o!==me&&(hit(o.x,o.z,o.th,r)||(r<FD.HALF+20&&k<mi&&o.v>5&&hit(o.x,o.z,o.th,FD.HALF+35))));
 }
 function npcStep(dt){
-  const all=[...npcs.map(n=>({x:n.x,z:n.z,me:n})),{x:S.px,z:S.py,me:null}];
   npcs.forEach(n=>{
-    const p=npcPos(n),fx=p.dx,fz=p.dz;let want=n.vmax;
-    all.forEach(o=>{if(o.me===n)return;
-      const rx=o.x-n.x,rz=o.z-n.z,along=rx*fx+rz*fz,lat=Math.abs(rx*fz-rz*fx);
-      if(along>0&&along<80&&lat<24)want=Math.min(want,along<45?0:n.vmax*(along-45)/35)});
-    n.v+=clamp(want-n.v,-90*dt,40*dt);
-    n.t+=n.v*dt/400;
+    const p=npcPos(n),fx=p.dx,fz=p.dz,ax=fx?'h':'v';
+    let want=(fx?limOf(FD.G[n.j]):limOf(FD.G[n.i]))*1.8*n.vf;   // 制限速度より少しおそく走る
+    const brake=d=>{want=Math.min(want,Math.sqrt(2*45*Math.max(0,d)))};   // 距離 d で止まれる速さ
+    // 前の車（同じ向き）と自分の車
+    const ahead=(x,z,t,lead)=>{
+      const rx=x-n.x,rz=z-n.z,al=rx*fx+rz*fz,lt=Math.abs(rx*fz-rz*fx);
+      if(al<=0||al>110||lt>22)return;
+      if(!lead&&Math.cos(t-n.th)<.5)return;        // 横切る車・向かい合う車は、交差点のルールで見る
+      brake(al-42);
+    };
+    ahead(S.px,S.py,S.th,true);
+    // 同じ道を前に走っている車（曲がっている途中で横を向いていても、ついていく相手）
+    const lead=o=>(o.i===n.i&&o.j===n.j&&o.ti===n.ti&&o.tj===n.tj)||(o.i===n.ti&&o.j===n.tj);
+    npcs.forEach(o=>{if(o!==n)ahead(o.x,o.z,o.th,lead(o))});
+    // 交差点の手前（停止線までの距離 d）
+    const d=(1-n.t)*FD.SP-(FD.HALF+8),k=kindOf(n.ti,n.tj);
+    if(d>-3&&d<160){
+      let stop=false;
+      if(k==='sig'){const L=light(n.ti,n.tj,ax);stop=L==='r'||(L==='y'&&d>n.v*.9)}
+      else if(k==='T'&&stopAxis(n.ti,n.tj)===ax&&!n.stopped){
+        stop=true;
+        if(d<10&&n.v<3){n.wait+=dt;if(n.wait>1&&(n.idle>20||!crossBusy(n,n.ti,n.tj,FD.HALF+170)))n.stopped=true}
+      }
+      if(!stop&&d<35&&n.idle<=20&&crossBusy(n,n.ti,n.tj,FD.HALF+6))stop=true;
+      if(!stop&&d<35&&n.idle<=20&&turnsRight(n)&&oncoming(n))stop=true;   // 右折は対向車が先
+      const straight=n.nx[0]-n.ti===n.ti-n.i&&n.nx[1]-n.tj===n.tj-n.j;
+      if(!straight)want=Math.min(want,26+Math.max(0,d)*.5);   // 曲がるときは減速する
+      if(stop)brake(d-1);
+    }
+    n.v+=clamp(want-n.v,-110*dt,40*dt);n.v=Math.max(0,n.v);
+    n.idle=n.v<1?(n.idle||0)+dt:n.v>8?0:(n.idle||0);   // 長く待ちすぎたら（20秒）、ゆずり合いで動けなくならないよう先に進む
+    n.t+=n.v*dt/FD.SP;
     if(n.t>=1){n.t-=1;npcNext(n)}
-    const q=npcPos(n),k=1-Math.exp(-dt*6);
-    n.x+=(q.x-n.x)*k;n.z+=(q.z-n.z)*k;
-    n.th+=wrapA(Math.atan2(q.dx,-q.dz)-n.th)*k;
+    const q=npcPos(n),kk=1-Math.exp(-dt*6);
+    n.x+=(q.x-n.x)*kk;n.z+=(q.z-n.z)*kk;
+    n.th+=wrapA(Math.atan2(q.dx,-q.dz)-n.th)*kk;
     n.g.position.set(n.x,0,n.z);n.g.rotation.y=-n.th;
   });
 }
@@ -101,21 +239,24 @@ function roadAt(x,z,th){
   let lat=null;   // マイナス＝左側（正しい）、プラス＝右側（逆走）
   if(onV&&!onH&&Math.abs(Math.cos(th))>.7)lat=(x-gx)*Math.cos(th);
   if(onH&&!onV&&Math.abs(Math.sin(th))>.7)lat=(z-gz)*Math.sin(th);
-  return{on:onV||onH,inX:onV&&onH,lat,gx,gz};
+  return{on:onV||onH,inX:onV&&onH,onV,onH,lat,gx,gz};
 }
-/* 進行方向の先にある交差点までの距離 */
-function nextCross(){
-  const fx=Math.sin(S.th),fz=-Math.cos(S.th);let best=1e9;
-  FD.G.forEach(gx=>FD.G.forEach(gz=>{
+/* 進行方向の先にある、いちばん近い交差点 {i,j,al（距離）} */
+function crossNext(){
+  const fx=Math.sin(S.th),fz=-Math.cos(S.th);let best=null;
+  FD.G.forEach((gx,i)=>FD.G.forEach((gz,j)=>{
     const rx=gx-S.px,rz=gz-S.py,al=rx*fx+rz*fz,lt=Math.abs(rx*fz-rz*fx);
-    if(al>0&&lt<FD.HALF+10)best=Math.min(best,al)}));
+    if(al>0&&lt<FD.HALF+10&&(!best||al<best.al))best={i,j,al}}));
   return best;
 }
+function nextCross(){const c=crossNext();return c?c.al:1e9}
+const myAxis=()=>Math.abs(Math.sin(S.th))>Math.abs(Math.cos(S.th))?'h':'v';
 
 /* ---- AIコーチ：毎フレーム、運転を見てアドバイスを選ぶ ---- */
 function coachNote(t,good){S.F.note=t;S.F.noteGood=good;S.F.noteT=2.8}
 function stepF(dt){
   const F=S.F,a=inp.a,b=inp.b,s=inp.s;
+  FD.clock+=dt;updSig();
   // 動き（交差点ミッションと同じ計算）
   S.v=clamp(S.v+(7*a-12*b-.6*S.v/30)*dt,0,60);
   const g=clamp(1-(S.v-22)/20,.3,1);
@@ -127,6 +268,9 @@ function stepF(dt){
   F.harshCD=Math.max(0,F.harshCD-dt);F.hitCD=Math.max(0,F.hitCD-dt);F.noteT=Math.max(0,F.noteT-dt);
   if(S.w){F.lastW=S.w;F.lastWt=S.t}
   const R=roadAt(S.px,S.py,S.th);
+  // 今走っている道路の制限速度（交差点の中は、前の道路のまま）
+  if(R.onV&&!R.onH)F.lim=limOf(R.gx);else if(R.onH&&!R.onV)F.lim=limOf(R.gz);
+  const lb=$('lim');if(lb.hidden||lb.textContent!==String(F.lim)){lb.hidden=false;lb.textContent=F.lim}
 
   // ぶつかったか
   npcs.forEach(n=>{if(F.hitCD<=0&&Math.hypot(n.x-S.px,n.z-S.py)<30){
@@ -134,17 +278,36 @@ function stepF(dt){
   // 急なペダル操作
   if(F.harshCD<=0&&(S.jerk>4||(b>.8&&S.v>15))){F.harsh++;F.harshCD=1.5}
   // 時間で数えるもの
-  if(S.v>FD.LIMIT+1)F.spd+=dt;
+  if(S.v>F.lim+1)F.spd+=dt;
   if(!R.on&&S.v>1)F.off+=dt;
-  if(R.lat!==null&&R.lat>8&&S.v>3){F.wrongRun+=dt;if(F.wrongRun>.6)F.wrong+=dt}else F.wrongRun=0;
-  let close=false;
   const fx=Math.sin(S.th),fz=-Math.cos(S.th);
+  // 追い越し中か（左の車線に、同じ向きの車が並んでいる・少し前にいる）。追い越し中は右側を走ってもよい（10秒まで）
+  const passing=R.lat!==null&&R.lat>0&&npcs.some(n=>{
+    if(Math.cos(n.th-S.th)<.8)return false;
+    const rx=n.x-S.px,rz=n.z-S.py,al=rx*fx+rz*fz,left=rx*fz-rz*fx;
+    return al>-80&&al<170&&left>25&&left<95});
+  if(passing&&F.passT<10)F.passT+=dt;else if(R.lat!==null&&R.lat<0)F.passT=0;
+  const passOK=passing&&F.passT<10;
+  if(R.lat!==null&&R.lat>8&&S.v>3&&!passOK){F.wrongRun+=dt;if(F.wrongRun>.6)F.wrong+=dt}else F.wrongRun=0;
+  let close=false;
   npcs.forEach(n=>{const rx=n.x-S.px,rz=n.z-S.py,al=rx*fx+rz*fz,lt=Math.abs(rx*fz-rz*fx);
     if(al>0&&al<70&&lt<24&&S.v>10)close=true});
   if(close)F.tail+=dt;
 
-  // 交差点：入ったときと出たときを比べて、曲がったかを判定
-  if(R.inX&&!F.inX){F.inX=true;F.thIn=S.th;F.vMaxX=S.v}
+  // 交差点の手前：「止まれ」の前でいちばん遅くなった速さを覚えておく
+  const cn=crossNext(),ax=myAxis();
+  if(cn&&!R.inX&&cn.al>FD.HALF&&cn.al<FD.HALF+110){
+    const key=cn.i+','+cn.j;if(F.apN!==key){F.apN=key;F.apV=99}
+    F.apV=Math.min(F.apV,S.v);
+  }
+  // 交差点：入ったとき（信号・止まれのチェック）と出たとき（曲がり方のチェック）
+  if(R.inX&&!F.inX){
+    F.inX=true;F.thIn=S.th;F.vMaxX=S.v;
+    const i=gIdx(S.px),j=gIdx(S.py),k=kindOf(i,j),key=i+','+j;
+    if(k==='sig'&&light(i,j,ax)==='r'){F.sigRun++;coachNote('信号無視！赤信号では、停止線の手前で止まろう。',false)}
+    else if(k==='T'&&stopAxis(i,j)===ax&&F.apN===key&&F.apV>3){F.stopRun++;coachNote('「止まれ」の標識です。停止線の手前で、いったん止まろう。',false)}
+    F.apN='';F.apV=99;
+  }
   if(F.inX){F.vMaxX=Math.max(F.vMaxX,S.v)}
   if(!R.inX&&F.inX){
     F.inX=false;const d=wrapA(S.th-F.thIn);
@@ -161,19 +324,25 @@ function stepF(dt){
 
   // 今いちばん伝えるべきことを1つ選ぶ
   let good=true,msg='';
-  const nx=nextCross();
+  const nx=cn?cn.al:1e9,nk=cn?kindOf(cn.i,cn.j):'',nl=nk==='sig'?light(cn.i,cn.j,ax):'';
+  const ahead=!R.inX&&nx>FD.HALF&&nx<FD.HALF+190;
   if(F.hitCD>0){good=false;msg='ぶつかりました！まわりの車をよく見て。'}
   else if(F.noteT>0){good=F.noteGood;msg=F.note}
   else if(!R.on&&S.v>1){good=false;msg='道路からはみ出しています。'}
-  else if(F.wrongRun>.6){good=false;msg='右側を走っています！日本は左側通行です。'}
-  else if(S.v>FD.LIMIT+1){good=false;msg='制限速度'+FD.LIMIT+'km/hを超えています。'}
+  else if(F.wrongRun>.6){good=false;msg=F.passT>=10?'追い越しが終わったら、左側の車線に戻ろう。':'右側を走っています！日本は左側通行です。'}
+  else if(passOK)msg='追い越し中：対向車に注意して、追い越したら左の車線に戻ろう。';
+  else if(S.v>F.lim+1){good=false;msg='制限速度'+F.lim+'km/hを超えています。'}
   else if(close){good=false;msg='前の車に近づきすぎ。車間距離をあけて。'}
   else if(F.harshCD>.5){good=false;msg='ペダルの操作が急です。ゆっくり踏もう。'}
-  else if(nx<170&&nx>FD.HALF&&S.v>25)msg='この先、交差点。曲がるなら減速とウインカーを。';
+  else if(ahead&&nl==='r')msg=S.v<1?'赤信号で停止中。青になったら発進しよう。':'この先の信号は赤。停止線の手前で止まろう。';
+  else if(ahead&&nl==='y'&&S.v>3)msg='黄色信号。止まれるなら、停止線で止まろう。';
+  else if(ahead&&nk==='T'&&stopAxis(cn.i,cn.j)===ax)msg=S.v<1?'止まれたね。左右を見て、安全なら発進しよう。':'この先「止まれ」。停止線でいったん止まろう。';
+  else if(ahead&&S.v>25)msg='この先、交差点。曲がるなら減速とウインカーを。';
   else if(S.v<1)msg='AIコーチ：アクセルで発進しよう。'+how('（↑キー／Wキー）','（右のアクセルペダルを親指で押す）','（右のアクセルペダルを親指で押す）');
   else{
     const T=['AIコーチ：いい運転です。左側の車線をキープできています。','AIコーチ：スピードもちょうどいいです。',
-             'AIコーチ：まわりの車の動きもよく見えています。','AIコーチ：交差点で曲がってみよう。'+how('Q/Eでウインカー。','曲がる前にウインカーボタンを。','曲がる前にウインカーボタンを。')];
+             'AIコーチ：まわりの車の動きもよく見えています。','AIコーチ：交差点で曲がってみよう。'+how('Q/Eでウインカー。','曲がる前にウインカーボタンを。','曲がる前にウインカーボタンを。'),
+             'AIコーチ：遅い車は、対向車がいないときに右側から追い越せます。'];
     F.tip+=dt;msg=T[Math.floor(F.tip/4)%T.length];
   }
   return{good,msg,done:null};
@@ -184,6 +353,8 @@ function freeReport(){
   const F=S.F,T=Math.max(1,S.total),pct=v=>v/T;
   const items=[
     {k:'hits',v:F.hits*15,t:'まわりの車とぶつかった（'+F.hits+'回）',r:'停止線で停車'},
+    {k:'sigRun',v:F.sigRun*15,t:'赤信号で交差点に入った（'+F.sigRun+'回）',r:'停止線で停車'},
+    {k:'stopRun',v:F.stopRun*10,t:'「止まれ」で止まらなかった（'+F.stopRun+'回）',r:'停止線で停車'},
     {k:'wrong',v:pct(F.wrong)*80,t:'右側（逆走）を走った時間が'+Math.round(F.wrong)+'秒',r:'車線キープ'},
     {k:'spd',v:pct(F.spd)*60,t:'制限速度オーバーが'+Math.round(F.spd)+'秒',r:'速度キープ'},
     {k:'off',v:pct(F.off)*60,t:'道路からはみ出した時間が'+Math.round(F.off)+'秒',r:'車線キープ'},
@@ -208,13 +379,14 @@ function freeReport(){
   return{stars:enough?st:0,html:h,score};
 }
 
-/* ---- ミニマップ（右上） ---- */
+/* ---- ミニマップ（右上）：道路・信号の色・まわりの車・自分 ---- */
 const mm=$('mm'),mx=mm.getContext('2d');
 function drawMini(){
   const W=mm.width,sc=W/((FD.EDGE+40)*2),P=v=>(v+FD.EDGE+40)*sc;
   mx.clearRect(0,0,W,W);mx.fillStyle='rgba(30,50,40,.75)';mx.fillRect(0,0,W,W);
   mx.fillStyle='#8996a1';
   FD.G.forEach(g=>{mx.fillRect(P(g-FD.HALF),P(-FD.EDGE),FD.HALF*2*sc,FD.EDGE*2*sc);mx.fillRect(P(-FD.EDGE),P(g-FD.HALF),FD.EDGE*2*sc,FD.HALF*2*sc)});
+  SIGS.forEach(s=>{mx.fillStyle='#'+LAMP_ON[light(s.i,s.j,myAxis())].toString(16).padStart(6,'0');mx.fillRect(P(FD.G[s.i])-3,P(FD.G[s.j])-3,6,6)});
   mx.fillStyle='#ff6b5a';npcs.forEach(n=>{mx.beginPath();mx.arc(P(n.x),P(n.z),3,0,7);mx.fill()});
   const x=P(S.px),y=P(S.py);
   mx.fillStyle='#ffd400';mx.beginPath();mx.arc(x,y,4.5,0,7);mx.fill();

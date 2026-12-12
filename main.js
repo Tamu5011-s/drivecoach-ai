@@ -25,10 +25,10 @@ function begin(i){
   S={run:true,v:m.v0,x:0,t:0,good:0,total:0,combo:0,gt:0,maxCombo:0,pa:inp.a,pb:inp.b,jerk:0,scroll:0,curve:0,px:150,py:500,th:0,w:0,off:0};
   const fr=isFree(m.k);
   if(m.k==='weak')weakBegin();
-  else if(fr){S.px=-200-FD.LANE;S.py=480;freeBegin()}
+  else if(fr){S.px=FD.G[1]-FD.LANE;S.py=FD.G[2]+FD.SP/2;freeBegin()}
   $('fin').hidden=!fr;$('mm').hidden=!fr;
-  $('mt').textContent=m.n;$('gt').textContent=m.g;$('res').hidden=true;setW(0);camTh=0;show(true);
-  say(m.k==='weak'?S.F.note:fr?'AIコーチ：準備OK。左側通行・制限速度'+FD.LIMIT+'km/hで、街を自由に走ろう。':m.k==='turn'?'交差点が近づいたら、ウインカーと減速を。':'スタート！','');
+  $('mt').textContent=m.n;$('gt').textContent=m.g;$('res').hidden=true;$('lim').hidden=true;setW(0);camTh=0;show(true);
+  say(m.k==='weak'?S.F.note:fr?'AIコーチ：準備OK。左側通行で、信号・標識・制限速度を守って街を走ろう。':m.k==='turn'?'交差点が近づいたら、ウインカーと減速を。':'スタート！','');
 }
 function finish(ok){
   S.run=false;$('fin').hidden=true;
