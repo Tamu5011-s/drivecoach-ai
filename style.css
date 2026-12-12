@@ -158,9 +158,9 @@ html,body{touch-action:manipulation}
 /* AT車のシフトレバー（フリー走行・苦手克服）：上から P・R・N・D。今のシフトが光る */
 .gear{position:absolute;left:12px;bottom:56px;display:flex;flex-direction:column;gap:3px;padding:5px;border-radius:14px;background:rgba(20,30,40,.6);border:2px solid rgba(255,255,255,.7)}
 .gear[hidden]{display:none}
-.gear button{width:40px;height:32px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:1rem;cursor:pointer;touch-action:manipulation}
-.gear button[aria-pressed="true"]{background:#ffd400;color:#111}
-.gear button[data-g="R"][aria-pressed="true"]{background:#ff6b4a}
+.gear span{width:40px;height:32px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:1rem;cursor:pointer;touch-action:manipulation}
+.gear span[aria-pressed="true"]{background:#ffd400;color:#111}
+.gear span[data-g="R"][aria-pressed="true"]{background:#ff6b4a}
 html.touch .gear{left:10px;bottom:calc(var(--ph) + 18px)}
 @media (orientation:portrait){html.touch:not(.rotL):not(.rotR) .gear{bottom:calc(var(--ph) + 74px)}}
 /* スマホ：ペダルは小さめで左右同じ大きさ。シフトレバーはブレーキの上、ウインカーは2つともアクセルの上
@@ -170,7 +170,7 @@ html.touch .gear{left:10px;bottom:calc(var(--ph) + 18px)}
 .twk{bottom:calc(var(--ph) + 18px);width:46px;height:44px;font-size:1.2rem;border-radius:12px}
 #twl{left:auto;right:62px}#twr{right:10px}
 html.touch .gear{padding:4px;gap:2px}
-html.touch .gear button{width:44px;height:26px;font-size:.9rem}
+html.touch .gear span{width:44px;height:26px;font-size:.9rem}
 /* 入れかえ：ウインカー2つはブレーキの上、シフトレバーはアクセルの上 */
 .twk{width:44px}
 #twl{left:10px;right:auto}#twr{left:58px;right:auto}
@@ -178,3 +178,9 @@ html.touch .gear{left:auto;right:10px}
 /* スマホ：画面下の案内は小さく。フリー走行の「コインがもらえます」は出さない（診断の画面には出る） */
 html.touch .goal{padding:3px 8px;font-size:.72rem}
 html.touch #game.freeK .goal{display:none}
+/* シフトレバー：スライド式（つまみを上下に滑らせる） */
+.gear{touch-action:none;cursor:grab;z-index:1}
+.gear.on{cursor:grabbing;border-color:#ffd400}
+.gear span{display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;transition:background .12s}
+.gear span[aria-pressed="true"]{box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.gear::before{content:"";position:absolute;left:50%;top:10px;bottom:10px;width:3px;margin-left:-1.5px;background:rgba(255,255,255,.25);border-radius:2px;z-index:-1}

@@ -284,7 +284,7 @@ const myAxis=()=>Math.abs(Math.sin(S.th))>Math.abs(Math.cos(S.th))?'h':'v';
    P＝駐車（動かない）、R＝バック、N＝ニュートラル（力が伝わらない）、D＝前に進む。
    現実と同じく、P から出すときはブレーキを踏む。R・P に入れる／R から出すときは、止まってから。 */
 const GEARS=['P','R','N','D'];
-function gearUI(){document.querySelectorAll('#gear button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===S.gear))}
+function gearUI(){document.querySelectorAll('#gear span').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===S.gear))}
 function shift(g){
   if(!S||!S.F||!GEARS.includes(g)||g===S.gear)return;
   const moving=Math.abs(S.v)>2;
@@ -293,7 +293,21 @@ function shift(g){
   S.gear=g;gearUI();
   if(g==='R')coachNote('R（バック）：後ろをよく見て、ゆっくり下がろう。',true);
 }
-document.querySelectorAll('#gear button').forEach(b=>b.onclick=()=>shift(b.dataset.g));
+/* シフトレバーはスライド式：つまみ（光っている文字）を押さえたまま上下に滑らせる。
+   1段ずつ動くので、P→D は R・N を通る（現実のAT車と同じ）。ルールに合わないところで止まる */
+(function(){
+  const el=$('gear');let id=null,y0=0;
+  const step=()=>{const s=el.querySelector('span');return s?s.offsetHeight+2:30};
+  el.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;y0=ly(e);try{el.setPointerCapture(id)}catch(_){}el.classList.add('on')});
+  el.addEventListener('pointermove',e=>{
+    if(e.pointerId!==id||!S||!S.gear)return;
+    const d=(ly(e)-y0)/step(),i=GEARS.indexOf(S.gear);
+    if(d>=.6&&i<3){shift(GEARS[i+1]);if(S.gear===GEARS[i+1])y0+=step();else y0=ly(e)}       // 下へ（D 側）
+    else if(d<=-.6&&i>0){shift(GEARS[i-1]);if(S.gear===GEARS[i-1])y0-=step();else y0=ly(e)}  // 上へ（P 側）
+  });
+  const up=e=>{if(e.pointerId===id){id=null;el.classList.remove('on')}};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+})();
 function coachNote(t,good){S.F.note=t;S.F.noteGood=good;S.F.noteT=2.8}
 function stepF(dt){
   const F=S.F,a=inp.a,b=inp.b,s=inp.s;
@@ -408,7 +422,7 @@ function stepF(dt){
   else if(S.gear==='R'&&S.v<-8){good=false;msg='バックはもっとゆっくり。ブレーキで調整しよう。'}
   else if(S.gear==='R')msg=S.v<-.5?'バック中：うしろと左右をよく見て、ゆっくり下がろう。':'R（バック）：ブレーキをゆるめるとゆっくり下がります。アクセルは少しだけ。';
   else if(S.gear!=='D'&&a>.1){good=false;msg='シフトが'+S.gear+'なので進みません。ブレーキを踏んで、シフトをDに入れよう。'}
-  else if(S.gear==='P')msg='シフトはP（駐車）。ブレーキを踏んだまま、シフトをDに入れて発進しよう。'+how('（Xキーで下げる）','（左のシフトのDを押す）','（シフトのDを押す）');
+  else if(S.gear==='P')msg='シフトはP（駐車）。ブレーキを踏んだまま、シフトをDに入れて発進しよう。'+how('（Xキーで下げる）','（シフトのつまみを下に滑らせてDへ）','（シフトのつまみを下に滑らせてDへ）');
   else if(R.lot&&S.v>15){good=false;msg='駐車場ではゆっくり（10km/hくらい）走ろう。'}
   else if(F.wrongRun>.6){good=false;msg=F.passT>=10?'追い越しが終わったら、左側の車線に戻ろう。':'右側を走っています！日本は左側通行です。'}
   else if(passOK)msg='追い越し中：対向車に注意して、追い越したら左の車線に戻ろう。';
