@@ -196,3 +196,6 @@ html.touch #game.freeK .goal{display:none}
 .gear .knob{position:absolute;right:5px;top:20px;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:#ffd400;border:3px solid #fff;box-sizing:border-box;box-shadow:0 2px 6px rgba(0,0,0,.6);transition:top .15s;pointer-events:none}
 .gear.on .knob{transform:scale(1.15)}
 html.touch .gear{padding-right:36px}
+/* 拡大されてしまったときに出る「拡大をもとに戻す」ボタン（input.js） */
+#unzoom{position:fixed;left:0;top:0;z-index:999;transform-origin:0 0;margin:10px;padding:12px 16px;border:3px solid #fff;border-radius:14px;background:#1d4fa3;color:#fff;font:700 16px sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+#unzoom[hidden]{display:none}

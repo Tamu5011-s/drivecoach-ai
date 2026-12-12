@@ -110,3 +110,23 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.data
    iPhone の Safari は viewport の user-scalable=no を無視するので、ここでも止める。 */
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+/* それでも拡大されてしまったとき（iPhone は拡大を完全には止められない）：
+   ・指を離したら、自動でもとの大きさに戻す（viewport の設定を書きなおすと Safari が拡大をやめる）
+   ・戻らないときのために「拡大をもとに戻す」ボタンを、拡大された画面の左上に出す */
+(function(){
+  const vv=window.visualViewport,meta=document.querySelector('meta[name=viewport]'),btn=$('unzoom');
+  if(!vv||!meta||!btn)return;
+  const BASE=meta.content,zoomed=()=>vv.scale>1.02;
+  function unzoom(){
+    if(!zoomed())return;
+    meta.content='width=device-width, initial-scale=1, viewport-fit=cover';
+    setTimeout(()=>{meta.content=BASE;place()},60);
+  }
+  function place(){   // ボタンを、今見えている範囲の左上に、拡大されても同じ大きさで出す
+    btn.hidden=!zoomed();
+    if(!btn.hidden)btn.style.transform='translate('+vv.offsetLeft+'px,'+vv.offsetTop+'px) scale('+(1/vv.scale)+')';
+  }
+  vv.addEventListener('resize',place);vv.addEventListener('scroll',place);
+  document.addEventListener('touchend',e=>{if(!e.touches.length)setTimeout(unzoom,120)},{passive:true});
+  btn.addEventListener('click',()=>{unzoom();setTimeout(()=>{if(zoomed())btn.textContent='2本の指をつまむように動かして、小さくしてね'},500)});
+})();

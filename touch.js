@@ -23,7 +23,8 @@ function pedal(el,key,start){
   const knob=el.querySelector('.knob');
   return()=>{   // 塗りと、つまみの位置（踏むほど上へ）
     fill.style.height=Math.round(inp[key]*100)+'%';
-    knob.style.bottom=Math.round(6+inp[key]*Math.max(0,el.clientHeight-knob.offsetHeight-12))+'px';
+    const u=clamp((inp[key]-start)/(1-start),0,1);   // 押しただけでは動かず、上に滑らせた分だけ上がる
+    knob.style.bottom=Math.round(6+u*Math.max(0,el.clientHeight-knob.offsetHeight-12))+'px';
   };
 }
 const drawPa=pedal($('pa'),'a',PEDAL_A0),drawPb=pedal($('pb'),'b',PEDAL_B0);
