@@ -91,3 +91,9 @@ function setMode(m,msg){
   }else setSN(msg||SN0);
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+
+/* スマホで画面を拡大（ピンチ・ダブルタップ）できないようにする。
+   拡大したまま戻せなくなって、ペダルやハンドルにさわれなくなるのを防ぐため。
+   iPhone の Safari は viewport の user-scalable=no を無視するので、ここでも止める。 */
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});

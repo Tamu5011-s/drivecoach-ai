@@ -153,3 +153,5 @@ html.rotL #flip,html.rotR #flip{display:inline-block}
   html.touch:not(.rotL):not(.rotR) .tc{bottom:56px}
   html.touch:not(.rotL):not(.rotR) .goal{bottom:66px}
 }
+/* ダブルタップでの拡大を止める（input.js でもピンチを止めている） */
+html,body{touch-action:manipulation}

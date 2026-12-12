@@ -11,7 +11,7 @@ const FD={
   EDGE:1110,               // 街の端
   LIM_OUT:40,LIM_IN:30,    // 制限速度 km/h（外周／内側）
   NPC:10,                  // まわりの車の台数
-  CYC:[9,2.5,1.5],         // 信号の長さ（秒）：青・黄・両方赤
+  CYC:[9,2.5,2.5],         // 信号の長さ（秒）：青・黄・両方赤
   MIN_TIME:60,             // コインがもらえる最低走行時間（秒）
   clock:0
 };
@@ -32,6 +32,21 @@ function light(i,j,ax){
   return p<FD.CYC[0]?'g':p<FD.CYC[0]+FD.CYC[1]?'y':'r';
 }
 const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+/* 車の大きさ（上から見た四角の半分の幅 hw・半分の長さ hl）。車ごとに1回だけ形から測る */
+const DIM={};
+function carDim(def){
+  if(DIM[def.id])return DIM[def.id];
+  const g=new THREE.Group();def.build(g,{'-1':[],'1':[]});
+  const b=new THREE.Box3().setFromObject(g);
+  return DIM[def.id]={hw:(b.max.x-b.min.x)/2,hl:(b.max.z-b.min.z)/2};
+}
+/* 2台の車（上から見た向きつきの四角）が重なっているか。a,b={x,z,th,hw,hl} */
+function hitBox(a,b){
+  const ax=[[Math.sin(a.th),-Math.cos(a.th)],[Math.cos(a.th),Math.sin(a.th)]],bx=[[Math.sin(b.th),-Math.cos(b.th)],[Math.cos(b.th),Math.sin(b.th)]];
+  const dx=b.x-a.x,dz=b.z-a.z;
+  const r=(o,f,u)=>o.hl*Math.abs(f[0][0]*u[0]+f[0][1]*u[1])+o.hw*Math.abs(f[1][0]*u[0]+f[1][1]*u[1]);   // 軸 u に映した半分の長さ
+  return[...ax,...bx].every(u=>Math.abs(dx*u[0]+dz*u[1])<=r(a,ax,u)+r(b,bx,u));
+}
 
 /* ---- 街をつくる ---- */
 const gF=new THREE.Group();scene.add(gF);gF.visible=false;
@@ -157,7 +172,7 @@ function npcNext(n){
 /* 右折する n の前に、対向車（交差点の中、またはもうすぐ入ってくる車）がいるか */
 function oncoming(n){
   const X=FD.G[n.ti],Z=FD.G[n.tj];
-  const opp=(x,z,t,v)=>Math.cos(t-n.th)<-.7&&Math.hypot(x-X,z-Z)<FD.HALF+90&&(v>3||Math.hypot(x-X,z-Z)<FD.HALF);
+  const opp=(x,z,t,v)=>Math.cos(t-n.th)<-.7&&Math.hypot(x-X,z-Z)<FD.HALF+90+v*1.5&&(v>3||Math.hypot(x-X,z-Z)<FD.HALF);
   return opp(S.px,S.py,S.th,S.v*1.8)||npcs.some(o=>o!==n&&opp(o.x,o.z,o.th,o.v)&&!(o.i===n.ti&&o.j===n.tj&&o.t>.08));   // 交差点を出ていった車は除く
 }
 function freeBegin(nNpc){
@@ -173,12 +188,12 @@ function freeBegin(nNpc){
     if(Math.hypot(p.x-S.px,p.z-S.py)<300)continue;                                  // 自分の近くには出さない
     if(npcs.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<150))continue;
     const def=pool[npcs.length%pool.length];
-    n.g=new THREE.Group();def.build(n.g,{'-1':[],'1':[]});gF.add(n.g);
+    n.g=new THREE.Group();def.build(n.g,{'-1':[],'1':[]});gF.add(n.g);n.dim=carDim(def);
     n.x=p.x;n.z=p.z;n.th=Math.atan2(p.dx,-p.dz);
     npcs.push(n);
   }
   S.F={spd:0,wrong:0,wrongRun:0,off:0,tail:0,harsh:0,noSig:0,fastTurn:0,hits:0,turns:0,goodTurns:0,dist:0,
-       sigRun:0,stopRun:0,lim:FD.LIM_IN,apN:'',apV:99,passT:0,
+       sigRun:0,stopRun:0,cent:0,centRun:0,lim:FD.LIM_IN,apN:'',apV:99,passT:0,
        inX:false,thIn:0,vMaxX:0,lastW:0,lastWt:-99,harshCD:0,hitCD:0,note:'',noteGood:true,noteT:0,tip:0};
   npcs.forEach(n=>{n.g.position.set(n.x,0,n.z);n.g.rotation.y=-n.th});
   updSig();
@@ -188,7 +203,8 @@ function crossBusy(me,i,j,r){
   const X=FD.G[i],Z=FD.G[j],th=me.th,mi=npcs.indexOf(me);
   const hit=(x,z,t,rr)=>Math.abs(x-X)<rr&&Math.abs(z-Z)<rr&&Math.abs(Math.cos(t-th))<.7;   // 横切る向き・曲がっている途中の車
   // 同時に入りそうなときは、番号の小さい車（で、動いている車）を先に行かせる（おたがいに待ち続けないように）
-  return hit(S.px,S.py,S.th,r)||npcs.some((o,k)=>o!==me&&(hit(o.x,o.z,o.th,r)||(r<FD.HALF+20&&k<mi&&o.v>5&&hit(o.x,o.z,o.th,FD.HALF+35))));
+  const pl=carDim(CAR).hl;   // 車体の後ろが交差点に残っているあいだも「中にいる」とみなす
+  return hit(S.px,S.py,S.th,r+pl)||npcs.some((o,k)=>o!==me&&(hit(o.x,o.z,o.th,r+o.dim.hl)||(r<FD.HALF+20&&k<mi&&o.v>5&&hit(o.x,o.z,o.th,FD.HALF+35+o.dim.hl))));
 }
 function npcStep(dt){
   npcs.forEach(n=>{
@@ -196,18 +212,18 @@ function npcStep(dt){
     let want=(fx?limOf(FD.G[n.j]):limOf(FD.G[n.i]))*1.8*n.vf;   // 制限速度より少しおそく走る
     const brake=d=>{want=Math.min(want,Math.sqrt(2*45*Math.max(0,d)))};   // 距離 d で止まれる速さ
     // 前の車（同じ向き）と自分の車
-    const ahead=(x,z,t,lead)=>{
+    const ahead=(x,z,t,lead,hl)=>{
       const rx=x-n.x,rz=z-n.z,al=rx*fx+rz*fz,lt=Math.abs(rx*fz-rz*fx);
-      if(al<=0||al>110||lt>22)return;
-      if(!lead&&Math.cos(t-n.th)<.5)return;        // 横切る車・向かい合う車は、交差点のルールで見る
-      brake(al-42);
+      if(al<=0||al>150)return;
+      if(lead||Math.cos(t-n.th)>=.5){if(lt<22)brake(al-(n.dim.hl+hl+14))}   // 前を同じ向きに走る車：車の長さに合わせて、すき間を14あける
+      else if(al<n.dim.hl+hl+10&&lt<n.dim.hw+hl)brake(al-n.dim.hl-hl*.5);   // 目の前を横切る車：ぶつかる手前で止まる
     };
-    ahead(S.px,S.py,S.th,true);
+    ahead(S.px,S.py,S.th,true,carDim(CAR).hl);
     // 同じ道を前に走っている車（曲がっている途中で横を向いていても、ついていく相手）
     const lead=o=>(o.i===n.i&&o.j===n.j&&o.ti===n.ti&&o.tj===n.tj)||(o.i===n.ti&&o.j===n.tj);
-    npcs.forEach(o=>{if(o!==n)ahead(o.x,o.z,o.th,lead(o))});
+    npcs.forEach(o=>{if(o!==n)ahead(o.x,o.z,o.th,lead(o),o.dim.hl)});
     // 交差点の手前（停止線までの距離 d）
-    const d=(1-n.t)*FD.SP-(FD.HALF+8),k=kindOf(n.ti,n.tj);
+    const d=(1-n.t)*FD.SP-(FD.HALF+8)-n.dim.hl,k=kindOf(n.ti,n.tj);
     if(d>-3&&d<160){
       let stop=false;
       if(k==='sig'){const L=light(n.ti,n.tj,ax);stop=L==='r'||(L==='y'&&d>n.v*.9)}
@@ -273,7 +289,8 @@ function stepF(dt){
   const lb=$('lim');if(lb.hidden||lb.textContent!==String(F.lim)){lb.hidden=false;lb.textContent=F.lim}
 
   // ぶつかったか
-  npcs.forEach(n=>{if(F.hitCD<=0&&Math.hypot(n.x-S.px,n.z-S.py)<30){
+  const me={x:S.px,z:S.py,th:S.th,...carDim(CAR)};
+  npcs.forEach(n=>{if(F.hitCD<=0&&Math.hypot(n.x-S.px,n.z-S.py)<80&&hitBox(me,{x:n.x,z:n.z,th:n.th,...n.dim})){
     F.hits++;F.hitCD=2.5;S.v=0;n.v=0;coachNote('ぶつかりました！まわりの車をよく見て。',false)}});
   // 急なペダル操作
   if(F.harshCD<=0&&(S.jerk>4||(b>.8&&S.v>15))){F.harsh++;F.harshCD=1.5}
@@ -289,6 +306,9 @@ function stepF(dt){
   if(passing&&F.passT<10)F.passT+=dt;else if(R.lat!==null&&R.lat<0)F.passT=0;
   const passOK=passing&&F.passT<10;
   if(R.lat!==null&&R.lat>8&&S.v>3&&!passOK){F.wrongRun+=dt;if(F.wrongRun>.6)F.wrong+=dt}else F.wrongRun=0;
+  // 中央線の上（車体が中央線にかかっている）を走っている。追い越し中・交差点の中はのぞく
+  const myW=carDim(CAR).hw;
+  if(R.lat!==null&&R.lat>-myW+2&&R.lat<=8&&S.v>3&&!passOK){F.centRun+=dt;if(F.centRun>1)F.cent+=dt}else F.centRun=0;
   let close=false;
   npcs.forEach(n=>{const rx=n.x-S.px,rz=n.z-S.py,al=rx*fx+rz*fz,lt=Math.abs(rx*fz-rz*fx);
     if(al>0&&al<70&&lt<24&&S.v>10)close=true});
@@ -331,6 +351,7 @@ function stepF(dt){
   else if(!R.on&&S.v>1){good=false;msg='道路からはみ出しています。'}
   else if(F.wrongRun>.6){good=false;msg=F.passT>=10?'追い越しが終わったら、左側の車線に戻ろう。':'右側を走っています！日本は左側通行です。'}
   else if(passOK)msg='追い越し中：対向車に注意して、追い越したら左の車線に戻ろう。';
+  else if(F.centRun>1){good=false;msg='中央線の上を走っています。左の車線のまん中を走ろう。'}
   else if(S.v>F.lim+1){good=false;msg='制限速度'+F.lim+'km/hを超えています。'}
   else if(close){good=false;msg='前の車に近づきすぎ。車間距離をあけて。'}
   else if(F.harshCD>.5){good=false;msg='ペダルの操作が急です。ゆっくり踏もう。'}
@@ -357,6 +378,7 @@ function freeReport(){
     {k:'stopRun',v:F.stopRun*10,t:'「止まれ」で止まらなかった（'+F.stopRun+'回）',r:'停止線で停車'},
     {k:'wrong',v:pct(F.wrong)*80,t:'右側（逆走）を走った時間が'+Math.round(F.wrong)+'秒',r:'車線キープ'},
     {k:'spd',v:pct(F.spd)*60,t:'制限速度オーバーが'+Math.round(F.spd)+'秒',r:'速度キープ'},
+    {k:'cent',v:pct(F.cent)*60,t:'中央線の上を走った時間が'+Math.round(F.cent)+'秒',r:'車線キープ'},
     {k:'off',v:pct(F.off)*60,t:'道路からはみ出した時間が'+Math.round(F.off)+'秒',r:'車線キープ'},
     {k:'noSig',v:F.noSig*10,t:'ウインカーなしで曲がった（'+F.noSig+'回）',r:'右折・左折'},
     {k:'fast',v:F.fastTurn*6,t:'速いまま曲がった（'+F.fastTurn+'回）',r:'右折・左折'},
