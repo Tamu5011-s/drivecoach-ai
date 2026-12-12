@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DriveCoach">
 <title>DriveCoach AI 3D</title>
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 <div id="home">
@@ -49,14 +49,14 @@
 <div class="wki" id="wki"></div>
 <canvas id="mm" width="150" height="150" hidden aria-label="ミニマップ"></canvas>
 <div class="goal"><span id="gt"></span><div class="pb"><i id="gp"></i></div></div>
-<div class="gear" id="gear" role="slider" aria-label="シフトレバー（上下に滑らせる）" hidden><span data-g="P" aria-pressed="true">P</span><span data-g="R" aria-pressed="false">R</span><span data-g="N" aria-pressed="false">N</span><span data-g="D" aria-pressed="false">D</span></div>
+<div class="gear" id="gear" role="slider" aria-label="シフトレバー（上下に滑らせる）" hidden><span data-g="P" aria-pressed="true">P</span><span data-g="R" aria-pressed="false">R</span><span data-g="N" aria-pressed="false">N</span><span data-g="D" aria-pressed="false">D</span><i class="knob" aria-hidden="true"></i></div>
 <div class="speed"><b class="lim" id="lim" hidden aria-label="制限速度"></b><span id="spd">0</span> <small>km/h</small></div>
 <!-- スマホ用の操作部品（パソコンでは出ません） -->
 <div class="tc">
 <button class="twk" id="twl" aria-label="左ウインカー" aria-pressed="false">◀</button>
 <button class="twk" id="twr" aria-label="右ウインカー" aria-pressed="false">▶</button>
-<div class="pedal brake" id="pb" role="slider" aria-label="ブレーキ"><i></i><span>ブレーキ</span></div>
-<div class="pedal accel" id="pa" role="slider" aria-label="アクセル"><i></i><span>アクセル</span></div>
+<div class="pedal brake" id="pb" role="slider" aria-label="ブレーキ"><i></i><span>ブレーキ</span><b class="knob" aria-hidden="true">▲</b></div>
+<div class="pedal accel" id="pa" role="slider" aria-label="アクセル"><i></i><span>アクセル</span><b class="knob" aria-hidden="true">▲</b></div>
 <div class="wheel" id="wh" aria-label="ハンドル"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="50" cy="50" r="9" fill="currentColor"/><path d="M50 59V91M41 50H9M59 50H91" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="8" r="4" fill="#ff9a1a"/></svg></div>
 <div class="rotate">📱 スマホを横向きにして、ハンドルのように両手で持とう</div>
 </div>
@@ -73,15 +73,15 @@
 <!-- ファイルを直して公開するときは、下の ?v= の数字（style.css も）を全部1つ増やす。
      増やさないと、前に開いた人のブラウザに古いファイルが残って、新旧が混ざることがあります。 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="missions.js?v=18"></script>
-<script src="input.js?v=18"></script>
-<script src="touch.js?v=18"></script>
-<script src="cars.js?v=18"></script>
-<script src="render3d.js?v=18"></script>
-<script src="garage.js?v=18"></script>
-<script src="freedrive.js?v=18"></script>
-<script src="hill.js?v=18"></script>
-<script src="coach.js?v=18"></script>
-<script src="main.js?v=18"></script>
+<script src="missions.js?v=19"></script>
+<script src="input.js?v=19"></script>
+<script src="touch.js?v=19"></script>
+<script src="cars.js?v=19"></script>
+<script src="render3d.js?v=19"></script>
+<script src="garage.js?v=19"></script>
+<script src="freedrive.js?v=19"></script>
+<script src="hill.js?v=19"></script>
+<script src="coach.js?v=19"></script>
+<script src="main.js?v=19"></script>
 </body>
 </html>

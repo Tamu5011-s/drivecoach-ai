@@ -284,7 +284,10 @@ const myAxis=()=>Math.abs(Math.sin(S.th))>Math.abs(Math.cos(S.th))?'h':'v';
    P＝駐車（動かない）、R＝バック、N＝ニュートラル（力が伝わらない）、D＝前に進む。
    現実と同じく、P から出すときはブレーキを踏む。R・P に入れる／R から出すときは、止まってから。 */
 const GEARS=['P','R','N','D'];
-function gearUI(){document.querySelectorAll('#gear span').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===S.gear))}
+function gearUI(){
+  let on=null;document.querySelectorAll('#gear span').forEach(b=>{const p=b.dataset.g===S.gear;b.setAttribute('aria-pressed',p);if(p)on=b});
+  const k=document.querySelector('#gear .knob');if(on&&k)k.style.top=(on.offsetTop+on.offsetHeight/2)+'px';   // つまみを今のシフトの横へ
+}
 function shift(g){
   if(!S||!S.F||!GEARS.includes(g)||g===S.gear)return;
   const moving=Math.abs(S.v)>2;

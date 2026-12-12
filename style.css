@@ -184,3 +184,15 @@ html.touch #game.freeK .goal{display:none}
 .gear span{display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;transition:background .12s}
 .gear span[aria-pressed="true"]{box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .gear::before{content:"";position:absolute;left:50%;top:10px;bottom:10px;width:3px;margin-left:-1.5px;background:rgba(255,255,255,.25);border-radius:2px;z-index:-1}
+/* ペダル：大きなつまみが、踏むほど上に動く（押したまま上に滑らせると強くなる、が見てわかる） */
+.pedal::before{content:none}
+.pedal span{position:absolute;top:5px;left:0;right:0;margin:0;text-align:center;font-size:.78rem}
+.pedal .knob{position:absolute;left:7px;right:7px;bottom:6px;height:40px;border-radius:12px;background:#f4f6f8;color:#1f9d63;display:flex;align-items:center;justify-content:center;font-size:1.05rem;box-shadow:0 3px 8px rgba(0,0,0,.55);pointer-events:none}
+.pedal.brake .knob{color:#d6452f}
+.pedal.on .knob{background:#ffd400;color:#111}
+/* シフトレバー：右に「みぞ」と丸いつまみ。つまみが今のシフトの横に動く（スライド式が見てわかる） */
+.gear{padding-right:36px}
+.gear::before{left:auto;right:13px;top:12px;bottom:12px;width:8px;margin:0;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);border-radius:5px}
+.gear .knob{position:absolute;right:5px;top:20px;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:#ffd400;border:3px solid #fff;box-sizing:border-box;box-shadow:0 2px 6px rgba(0,0,0,.6);transition:top .15s;pointer-events:none}
+.gear.on .knob{transform:scale(1.15)}
+html.touch .gear{padding-right:36px}
