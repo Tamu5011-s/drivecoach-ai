@@ -121,7 +121,7 @@ function stepW(dt){
         if(c&&c.al>130){
           const ds=[1,-1].filter(d=>canTurn(c,d));
           if(ds.length){t.dir=ds[Math.floor(Math.random()*ds.length)];t.age=0;
-            t.t='次の交差点を'+(t.dir>0?'右':'左')+'折しよう（ウインカー：'+(t.dir>0?'E':'Q')+'キー）'}
+            t.t='次の交差点を'+(t.dir>0?'右':'左')+'折しよう（'+how('ウインカー：'+(t.dir>0?'E':'Q')+'キー',(t.dir>0?'右':'左')+'ウインカーボタン',(t.dir>0?'右':'左')+'ウインカーボタン')+'）'}
         }
       }
       if(t.dir!==null){

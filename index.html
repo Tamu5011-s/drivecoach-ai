@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5cad">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DriveCoach">
 <title>DriveCoach AI 3D</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="home">
@@ -17,6 +20,8 @@
 <button class="go hw" id="hweakbtn">💪 苦手克服ドライブ<small>AIが苦手を見つけて集中練習</small></button>
 <button class="sub" id="hgarage">🧰 ガレージ・ガチャ</button>
 </div>
+<div class="hmode" role="group" aria-label="操作方法"><span>操作</span><button class="sub" data-mode="sim" aria-pressed="true">👆 スライダー</button><button class="sub" data-mode="dev" aria-pressed="false">📱 スマホを傾ける</button></div>
+<p class="note snote hsn"></p>
 <p class="hweak" id="hweak"></p>
 <p class="note">ミッションに成功すると、★の数×10コインがもらえます。</p>
 </div>
@@ -25,8 +30,8 @@
 <main>
 <section><h2>練習ミッション</h2><div class="missions" id="ml"></div></section>
 <section><h2>操作方法</h2>
-<div class="row"><button class="sub" id="m1" aria-pressed="true">疑似センサー（キーボード／スライダー）</button><button class="sub" id="m2" aria-pressed="false">端末センサー（スマホを傾ける）</button></div>
-<p class="note" id="sn"></p></section>
+<div class="row"><button class="sub" data-mode="sim" aria-pressed="true">疑似センサー（キーボード／スライダー）</button><button class="sub" data-mode="dev" aria-pressed="false">端末センサー（スマホを傾ける）</button></div>
+<p class="note snote"></p></section>
 </main>
 </div>
 <div id="garage" hidden>
@@ -38,7 +43,7 @@
 </main>
 </div>
 <div id="game" hidden>
-<div class="top"><button class="sub" id="quit">← やめる</button><button class="sub" id="vw">視点：後ろ</button><button class="sub" id="fin" hidden>🏁 終了して診断</button><b id="mt"></b><span id="combo"></span><span class="stars" id="live"></span></div>
+<div class="top"><button class="sub" id="quit">← やめる</button><button class="sub" id="vw">視点：後ろ</button><button class="sub" id="fin" hidden aria-label="終了して診断">🏁 診断</button><b id="mt"></b><span id="combo"></span><span class="stars" id="live"></span></div>
 <div class="stage"><canvas id="cv" width="360" height="520" aria-label="道路と自車の画面"></canvas>
 <div class="fb" id="fb" role="status" aria-live="polite"></div>
 <div class="wki" id="wki"></div>
@@ -58,13 +63,13 @@
 <!-- ファイルを直して公開するときは、下の ?v= の数字（style.css も）を全部1つ増やす。
      増やさないと、前に開いた人のブラウザに古いファイルが残って、新旧が混ざることがあります。 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="missions.js?v=3"></script>
-<script src="input.js?v=3"></script>
-<script src="cars.js?v=3"></script>
-<script src="render3d.js?v=3"></script>
-<script src="garage.js?v=3"></script>
-<script src="freedrive.js?v=3"></script>
-<script src="coach.js?v=3"></script>
-<script src="main.js?v=3"></script>
+<script src="missions.js?v=4"></script>
+<script src="input.js?v=4"></script>
+<script src="cars.js?v=4"></script>
+<script src="render3d.js?v=4"></script>
+<script src="garage.js?v=4"></script>
+<script src="freedrive.js?v=4"></script>
+<script src="coach.js?v=4"></script>
+<script src="main.js?v=4"></script>
 </body>
 </html>

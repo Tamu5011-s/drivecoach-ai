@@ -23,19 +23,32 @@ function keyInput(dt){
   if(lf)inp.s=clamp(inp.s-2.5*dt,-1,1);else if(rt)inp.s=clamp(inp.s+2.5*dt,-1,1);else inp.s*=Math.max(0,1-4*dt);
   if(!(up||dn||lf||rt)&&inp.a<.01&&inp.b<.01&&Math.abs(inp.s)<.02){inp.a=inp.b=inp.s=0;kb=false}
 }
-const SN0='キーボード：↑/W アクセル、↓/S ブレーキ、←→/A D ハンドル、Q/E ウインカー。キーを離すと自動で戻ります。';
-$('sn').textContent=SN0;
-function setMode(m){
-  mode=m;$('m1').setAttribute('aria-pressed',m==='sim');$('m2').setAttribute('aria-pressed',m==='dev');
+/* スマホ・タブレット（指で操作する画面）かどうか。案内の文をキーボード用と切り替えるのに使う */
+const TOUCH=matchMedia('(pointer: coarse)').matches||'ontouchstart' in window;
+/* 操作方法に合った案内を返す：how(キーボードのとき, 指で操作するとき, スマホを傾けるとき) */
+function how(kb,tc,tl){return mode==='dev'?tl:TOUCH?tc:kb}
+const SN0=TOUCH?'スライダー：アクセル・ブレーキ・ハンドルのつまみを指で動かします。ウインカーは下のボタンです。'
+               :'キーボード：↑/W アクセル、↓/S ブレーキ、←→/A D ハンドル、Q/E ウインカー。キーを離すと自動で戻ります。';
+function setSN(t){document.querySelectorAll('.snote').forEach(e=>e.textContent=t)}   // ホームとミッション画面の両方に出す
+setSN(SN0);
+let oriOn=false,oriGot=false;
+function onOri(ev){
+  if(mode!=='dev'||ev.gamma==null)return;oriGot=true;
+  inp.s=clamp(ev.gamma/30,-1,1);const p=((ev.beta||0)-50)/25;inp.a=clamp(p,0,1);inp.b=clamp(-p,0,1);
+}
+function setMode(m,msg){
+  mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
   ['a','b','s'].forEach(k=>ui[k].disabled=(m==='dev'));
   if(m==='dev'){
-    $('sn').textContent='スマホを左右に傾けるとハンドル、前に倒すとアクセル、手前に倒すとブレーキです。';
-    let got=false;
-    const on=ev=>{if(ev.gamma==null)return;got=true;inp.s=clamp(ev.gamma/30,-1,1);const p=((ev.beta||0)-50)/25;inp.a=clamp(p,0,1);inp.b=clamp(-p,0,1)};
-    const attach=()=>{addEventListener('deviceorientation',on);setTimeout(()=>{if(!got&&mode==='dev')$('sn').textContent='この端末ではセンサーが使えません。疑似センサーに切り替えてください。'},2000)};
+    setSN('スマホを左右に傾けるとハンドル、前に倒すとアクセル、手前に倒すとブレーキです。');
+    const attach=()=>{if(!oriOn){addEventListener('deviceorientation',onOri);oriOn=true}
+      setTimeout(()=>{if(!oriGot&&mode==='dev')setMode('sim','この端末ではセンサーが使えません。スライダーで操作してください。')},2000)};
+    // iPhone は、ボタンを押したときに「動作と方向へのアクセス」の許可をもらう必要がある
     if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
-      DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')attach();else $('sn').textContent='センサーの許可が必要です。'}).catch(()=>{$('sn').textContent='センサーを開始できませんでした。'});
+      DeviceOrientationEvent.requestPermission()
+        .then(r=>{if(r==='granted')attach();else setMode('sim','センサーが許可されませんでした。使うには、Safari でページを開き直して「許可」を押してください。')})
+        .catch(()=>setMode('sim','センサーを開始できませんでした。'));
     }else attach();
-  }else{$('sn').textContent=SN0;inp.a=inp.b=inp.s=0}
+  }else{setSN(msg||SN0);inp.a=inp.b=inp.s=0}
 }
-$('m1').onclick=()=>setMode('sim');$('m2').onclick=()=>setMode('dev');
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
