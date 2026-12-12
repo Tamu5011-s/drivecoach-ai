@@ -50,7 +50,7 @@ let CAR=CARS[0],car,wk;
 function setCar(id){
   if(car)scene.remove(car);
   CAR=CARS.find(c=>c.id===id)||CARS[0];
-  car=new THREE.Group();wk={'-1':[],'1':[]};CAR.build(car,wk);scene.add(car);
+  car=new THREE.Group();car.rotation.order='YXZ';wk={'-1':[],'1':[]};CAR.build(car,wk);scene.add(car);   // YXZ：向きのあとに坂の傾き
 }
 setCar('kei');
 function fit(){
@@ -61,19 +61,21 @@ function render(){
   const k=MS[sel].k,F=k==='free'||k==='weak',X=(k==='turn'||k==='stopL'||F),E=CAR.eye;
   gS.visible=!X;gX.visible=X&&!F;gF.visible=F;goalR.visible=X&&k==='turn'&&MS[sel].dir>0;goalL.visible=X&&k==='turn'&&MS[sel].dir<0;goalSt.visible=k==='stopL';
   if(X){
-    car.position.set(S.px,0,S.py);car.rotation.y=-S.th;
+    const Y=F?(S.y||0):0;   // 山道・駐車場の高さ
+    car.position.set(S.px,Y,S.py);car.rotation.y=-S.th;car.rotation.x=F?(S.pitch||0):0;
     camTh+=Math.atan2(Math.sin(S.th-camTh),Math.cos(S.th-camTh))*.12;   // 近いほうに回る（南向きで角度が±180°をまたいでも一回転しない）
     if(fpv){
       const fx=Math.sin(S.th),fz=-Math.cos(S.th),rx=Math.cos(S.th),rz=Math.sin(S.th);
-      cam.position.set(S.px+rx*E.x+fx*E.z,E.y,S.py+rz*E.x+fz*E.z);cam.lookAt(S.px+rx*E.x+fx*200,E.y-4,S.py+rz*E.x+fz*200);
+      const up=Math.tan(F?(S.pitch||0):0)*200;
+      cam.position.set(S.px+rx*E.x+fx*E.z,Y+E.y,S.py+rz*E.x+fz*E.z);cam.lookAt(S.px+rx*E.x+fx*200,Y+E.y-4+up,S.py+rz*E.x+fz*200);
     }else{
       const fx=Math.sin(camTh),fz=-Math.cos(camTh);
-      cam.position.set(S.px-fx*140,85,S.py-fz*140);cam.lookAt(S.px+fx*90,5,S.py+fz*90);
+      cam.position.set(S.px-fx*140,Y+85,S.py-fz*140);cam.lookAt(S.px+fx*90,Y+5,S.py+fz*90);
     }
   }else{
     // 左側通行：車は左車線（中央線と左の白線のまん中）を走る。S.x=±1.5 で白線・中央線をまたぐ
     upS();const LX=-29,x=LX+S.x*20;
-    car.position.set(x,0,0);car.rotation.y=0;
+    car.position.set(x,0,0);car.rotation.y=0;car.rotation.x=0;
     if(fpv){cam.position.set(x+E.x,E.y,-E.z);cam.lookAt(x+E.x,E.y-4,-200)}
     else{cam.position.set(LX+S.x*12,85,150);cam.lookAt(LX+S.x*8,5,-120)}
   }

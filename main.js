@@ -1,7 +1,7 @@
 /* 画面の切り替え（メニュー⇔ゲーム）、開始・終了、毎フレームのループ。 */
 /* ファイルがそろっているかの確認（足りないとき、画面の上に知らせます） */
 (function(){
-  const NEED={stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js',touchTick:'touch.js'};
+  const NEED={stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js',touchTick:'touch.js',hillAt:'hill.js'};
   const lack=Object.keys(NEED).filter(k=>new Function('return typeof '+k)()==='undefined').map(k=>NEED[k]);
   if(lack.length){const w=document.createElement('div');w.className='gmsg';w.style.cssText='color:var(--bad);margin:12px';
     w.textContent='足りないファイルがあります：'+[...new Set(lack)].join('、')+'（index.html と同じフォルダに置いてください）';document.body.prepend(w)}
@@ -64,7 +64,7 @@ function tick(ts){
   if(!$('game').hidden){
     sync();if(S.run)step(dt);
     const k=MS[sel].k;
-    $('spd').textContent=Math.round(S.v);
+    $('spd').textContent=Math.round(Math.abs(S.v));   // 坂で下がっているときもプラスで表示
     $('combo').textContent='コンボ '+S.combo;$('gp').style.width=Math.round(100*prog())+'%';
     const r=S.total?S.good/S.total:0;
     $('live').textContent=stars(S.run?(r>=.8?3:r>=.55?2:r>.2?1:0):0);

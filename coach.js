@@ -32,7 +32,7 @@ function weakTop(){
 function weakFromDrive(skip){
   const F=S.F,T=S.total;if(!F||T<20)return;           // 20秒未満は少なすぎるので記録しない
   const v={
-    pedal:F.harsh/(T/60)/4+((F.sigRun||0)+(F.stopRun||0))*.25,   // 急な操作は1分あたり4回で最大。信号無視・一時不停止も「止まる」の苦手
+    pedal:F.harsh/(T/60)/4+((F.sigRun||0)+(F.stopRun||0)+(F.roll||0))*.25,   // 急な操作は1分あたり4回で最大。信号無視・一時不停止も「止まる」の苦手
     speed:F.spd/T*4,
     lane:(F.wrong+F.off+(F.cent||0))/T*4,
     dist:F.tail/T*5+F.hits*.3

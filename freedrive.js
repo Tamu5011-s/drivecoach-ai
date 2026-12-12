@@ -196,10 +196,10 @@ function freeBegin(nNpc){
     npcs.push(n);
   }
   S.F={spd:0,wrong:0,wrongRun:0,off:0,tail:0,harsh:0,noSig:0,fastTurn:0,hits:0,turns:0,goodTurns:0,dist:0,
-       sigRun:0,stopRun:0,cent:0,centRun:0,lim:FD.LIM,apN:'',apV:99,passT:0,
+       sigRun:0,stopRun:0,cent:0,centRun:0,roll:0,rolling:false,parks:0,parkT:0,lim:FD.LIM,apN:'',apV:99,passT:0,
        inX:false,thIn:0,vMaxX:0,lastW:0,lastWt:-99,harshCD:0,hitCD:0,note:'',noteGood:true,noteT:0,tip:0};
   npcs.forEach(n=>{n.g.position.set(n.x,0,n.z);n.g.rotation.y=-n.th});
-  updSig();
+  updSig();lotReset();S.y=0;S.pitch=0;
 }
 /* 交差点(i,j)の中に、me と向きのちがう車（自分の車も）がいるか。r を広げると「近づいてくる車」も見る */
 function crossBusy(me,i,j,r){
@@ -258,6 +258,14 @@ function roadAt(x,z,th){
   let lat=null;   // マイナス＝左側（正しい）、プラス＝右側（逆走）
   if(onV&&!onH&&Math.abs(Math.cos(th))>.7)lat=(x-gx)*Math.cos(th);
   if(onH&&!onV&&Math.abs(Math.sin(th))>.7)lat=(z-gz)*Math.sin(th);
+  if(!onV&&!onH&&x>FD.EDGE-20){   // 街の外：頂上の駐車場、くねくね山道（hill.js）
+    if(inLot(x,z))return{on:true,inX:false,onV,onH,lat:null,gx,gz,lot:true};
+    const h=hillAt(x,z);
+    if(h&&Math.abs(h.d)<FD.HALF){
+      const c=Math.cos(th-h.ang);   // 道の向きと同じなら、道の右側＝プラス
+      return{on:true,inX:false,onV,onH,lat:Math.abs(c)>.7?(c>0?h.d:-h.d):null,gx,gz,hill:h};
+    }
+  }
   return{on:onV||onH,inX:onV&&onH,onV,onH,lat,gx,gz};
 }
 /* 進行方向の先にある、いちばん近い交差点 {i,j,al（距離）} */
@@ -277,24 +285,46 @@ function stepF(dt){
   const F=S.F,a=inp.a,b=inp.b,s=inp.s;
   FD.clock+=dt;updSig();
   // 動き（交差点ミッションと同じ計算）
-  S.v=clamp(S.v+(7*a-12*b-.6*S.v/30)*dt,0,60);
-  const g=clamp(1-(S.v-22)/20,.3,1);
+  // 坂：車の前と後ろの地面の高さの差から、坂の角度を出す（上りがプラス）
+  const fx0=Math.sin(S.th),fz0=-Math.cos(S.th);
+  S.y=groundY(S.px,S.py);
+  const pitch=Math.atan2(groundY(S.px+fx0*12,S.py+fz0*12)-groundY(S.px-fx0*12,S.py-fz0*12),24);S.pitch=pitch;
+  const slope=Math.abs(pitch)>.015;
+  // アクセル・空気の抵抗・坂の重さで速さが変わり、ブレーキは止まる向きにだけ効く。
+  // 坂ではブレーキをはなすと後ろに下がる（坂道発進の練習）
+  let v=S.v+(7*a-.6*S.v/30-HL.G*Math.sin(pitch))*dt;
+  const bd=12*b*dt;if(v>0)v=Math.max(0,v-bd);else if(v<0)v=Math.min(0,v+bd);
+  if(!slope&&v<0)v=0;
+  S.v=clamp(v,-10,60);
+  const g=clamp(1-(Math.abs(S.v)-22)/20,.3,1);
   S.th=wrapA(S.th+s*g*S.v*.09*dt);
-  const sp=S.v*1.8*dt;S.px+=Math.sin(S.th)*sp;S.py-=Math.cos(S.th)*sp;F.dist+=sp;
-  const lim=FD.EDGE+80;S.px=clamp(S.px,-lim,lim);S.py=clamp(S.py,-lim,lim);
+  const sp=S.v*1.8*dt;S.px+=Math.sin(S.th)*sp;S.py-=Math.cos(S.th)*sp;F.dist+=Math.abs(sp);
+  const lim=FD.EDGE+80;S.px=clamp(S.px,-lim,2800);S.py=clamp(S.py,-lim,lim);   // 東は山道の先まで
   npcStep(dt);
 
   F.harshCD=Math.max(0,F.harshCD-dt);F.hitCD=Math.max(0,F.hitCD-dt);F.noteT=Math.max(0,F.noteT-dt);
   if(S.w){F.lastW=S.w;F.lastWt=S.t}
   const R=roadAt(S.px,S.py,S.th);
   // 今走っている道路の制限速度（交差点の中は、前の道路のまま）
-  if(R.onV&&!R.onH)F.lim=limAt(R.gx,S.py);else if(R.onH&&!R.onV)F.lim=limAt(R.gz,S.px);
+  if(R.hill||R.lot)F.lim=FD.LIM;
+  else if(R.onV&&!R.onH)F.lim=limAt(R.gx,S.py);else if(R.onH&&!R.onV)F.lim=limAt(R.gz,S.px);
+  // 坂で後ろに下がった
+  if(S.v<-1.5){if(!F.rolling){F.rolling=true;F.roll++;coachNote('坂道で後ろに下がっています！止まるときは、ブレーキを踏んだままにしよう。',false)}}
+  else if(S.v>=0)F.rolling=false;
+  // 駐車場：緑の枠に、前向きにまっすぐ止めて1秒
+  if(R.lot&&lotIn()&&Math.abs(S.v)<1){
+    F.parkT+=dt;
+    if(F.parkT>1){F.parks++;F.parkT=0;coachNote('駐車成功！枠の中にまっすぐ止められました。次の緑の枠にも挑戦しよう。',true);
+      const old=lotGoal;lotPick(LOTS.map((_,k)=>k).filter(k=>LOTS[k]!==old&&!PARKED.some(p=>p.x===LOTS[k].x&&p.z===LOTS[k].z)))}
+  }else F.parkT=0;
   const lb=$('lim');if(lb.hidden||lb.textContent!==String(F.lim)){lb.hidden=false;lb.textContent=F.lim}
 
   // ぶつかったか
   const me={x:S.px,z:S.py,th:S.th,...carDim(CAR)};
   npcs.forEach(n=>{if(F.hitCD<=0&&Math.hypot(n.x-S.px,n.z-S.py)<80&&hitBox(me,{x:n.x,z:n.z,th:n.th,...n.dim})){
     F.hits++;F.hitCD=2.5;S.v=0;n.v=0;coachNote('ぶつかりました！まわりの車をよく見て。',false)}});
+  PARKED.forEach(p=>{if(F.hitCD<=0&&Math.hypot(p.x-S.px,p.z-S.py)<90&&hitBox(me,p)){   // 駐車場にとまっている車
+    F.hits++;F.hitCD=2.5;S.v=0;coachNote('とまっている車にぶつかりました！まわりをよく見て、ゆっくり。',false)}});
   // 急なペダル操作
   if(F.harshCD<=0&&(S.jerk>4||(b>.8&&S.v>15))){F.harsh++;F.harshCD=1.5}
   // 時間で数えるもの
@@ -352,6 +382,8 @@ function stepF(dt){
   if(F.hitCD>0){good=false;msg='ぶつかりました！まわりの車をよく見て。'}
   else if(F.noteT>0){good=F.noteGood;msg=F.note}
   else if(!R.on&&S.v>1){good=false;msg='道路からはみ出しています。'}
+  else if(S.v<-1.5){good=false;msg='後ろに下がっています！ブレーキを踏もう。'}
+  else if(R.lot&&S.v>15){good=false;msg='駐車場ではゆっくり（10km/hくらい）走ろう。'}
   else if(F.wrongRun>.6){good=false;msg=F.passT>=10?'追い越しが終わったら、左側の車線に戻ろう。':'右側を走っています！日本は左側通行です。'}
   else if(passOK)msg='追い越し中：対向車に注意して、追い越したら左の車線に戻ろう。';
   else if(F.centRun>1){good=false;msg='中央線の上を走っています。左の車線のまん中を走ろう。'}
@@ -362,6 +394,11 @@ function stepF(dt){
   else if(ahead&&nl==='y'&&S.v>3)msg='黄色信号。止まれるなら、停止線で止まろう。';
   else if(ahead&&nk==='T'&&stopAxis(cn.i,cn.j)===ax)msg=S.v<1?'止まれたね。左右を見て、安全なら発進しよう。':'この先「止まれ」。停止線でいったん止まろう。';
   else if(ahead&&S.v>25)msg='この先、交差点。曲がるなら減速とウインカーを。';
+  else if(R.lot)msg=F.parkT>0?'そのまま止まって…':'駐車場：緑の枠に、前から入れてまっすぐ止めよう（前向き駐車）。';
+  else if(pitch>.03&&Math.abs(S.v)<1)msg='坂道で停止中：ブレーキを踏んだまま。発進は、ブレーキからアクセルへすばやく踏みかえよう。';
+  else if(pitch<-.04&&S.v>F.lim-4)msg='下り坂はスピードが出やすい。ブレーキで調整しよう。';
+  else if(R.hill&&S.v>26&&hillTurnAhead(R.hill,S.th)>.45)msg='この先、急カーブ。カーブの手前で減速しよう。';
+  else if(R.hill&&S.v>3)msg='くねくね道：黄色の中央線ははみ出し禁止。左の車線をキープしよう。';
   else if(S.v<1)msg='AIコーチ：アクセルで発進しよう。'+how('（↑キー／Wキー）','（右のアクセルペダルを親指で押す）','（右のアクセルペダルを親指で押す）');
   else{
     const T=['AIコーチ：いい運転です。左側の車線をキープできています。','AIコーチ：スピードもちょうどいいです。',
@@ -386,7 +423,8 @@ function freeReport(){
     {k:'noSig',v:F.noSig*10,t:'ウインカーなしで曲がった（'+F.noSig+'回）',r:'右折・左折'},
     {k:'fast',v:F.fastTurn*6,t:'速いまま曲がった（'+F.fastTurn+'回）',r:'右折・左折'},
     {k:'tail',v:pct(F.tail)*40,t:'前の車に近づきすぎた時間が'+Math.round(F.tail)+'秒',r:'なめらか停止'},
-    {k:'harsh',v:F.harsh*4,t:'急なアクセル・ブレーキ（'+F.harsh+'回）',r:'なめらか発進'}
+    {k:'harsh',v:F.harsh*4,t:'急なアクセル・ブレーキ（'+F.harsh+'回）',r:'なめらか発進'},
+    {k:'roll',v:F.roll*8,t:'坂道で後ろに下がった（'+F.roll+'回）',r:'なめらか発進'}
   ];
   const score=Math.round(clamp(100-items.reduce((a,b)=>a+b.v,0),0,100));
   const st=score>=80?3:score>=60?2:score>=35?1:0;
@@ -396,7 +434,7 @@ function freeReport(){
   const enough=S.total>=FD.MIN_TIME;
   let h='<div class="rep"><b>AIコーチの診断：'+score+'点</b>';
   if(prev&&typeof prev.score==='number'){const d=score-prev.score;h+='<span class="note">前回 '+prev.score+'点 → 今回 '+score+'点（'+(d>=0?'+':'')+d+'）</span>'}
-  h+='<span class="note">走った時間 '+Math.round(S.total)+'秒／曲がった回数 '+F.turns+'回（うち、きれいに曲がれた '+F.goodTurns+'回）</span>';
+  h+='<span class="note">走った時間 '+Math.round(S.total)+'秒／曲がった回数 '+F.turns+'回（うち、きれいに曲がれた '+F.goodTurns+'回）'+(F.parks?'／駐車成功 '+F.parks+'回':'')+'</span>';
   if(bad.length){h+='<ul>'+bad.map(x=>'<li>'+x.t+'<br><small>おすすめ練習：「'+x.r+'」</small></li>').join('')+'</ul>'}
   else h+='<p>大きなミスはありませんでした。すばらしい運転です！</p>';
   if(!enough)h+='<span class="note">※'+FD.MIN_TIME+'秒以上走ると、コインがもらえます。</span>';
@@ -407,13 +445,18 @@ function freeReport(){
 /* ---- ミニマップ（右上）：道路・信号の色・まわりの車・自分 ---- */
 const mm=$('mm'),mx=mm.getContext('2d');
 function drawMini(){
-  const W=mm.width,sc=W/((FD.EDGE+40)*2),P=v=>(v+FD.EDGE+40)*sc;
+  const X0=-FD.EDGE-40,X1=2760,Z0=-FD.EDGE-40,W=mm.width,sc=W/(X1-X0),oy=(W-(-2*Z0)*sc)/2;
+  const P=v=>(v-X0)*sc,Q=v=>oy+(v-Z0)*sc;   // P：東西、Q：南北
   mx.clearRect(0,0,W,W);mx.fillStyle='rgba(30,50,40,.75)';mx.fillRect(0,0,W,W);
   mx.fillStyle='#8996a1';
-  FD.G.forEach(g=>{mx.fillRect(P(g-FD.HALF),P(-FD.EDGE),FD.HALF*2*sc,FD.EDGE*2*sc);mx.fillRect(P(-FD.EDGE),P(g-FD.HALF),FD.EDGE*2*sc,FD.HALF*2*sc)});
-  SIGS.forEach(s=>{mx.fillStyle='#'+LAMP_ON[light(s.i,s.j,myAxis())].toString(16).padStart(6,'0');mx.fillRect(P(FD.G[s.i])-3,P(FD.G[s.j])-3,6,6)});
-  mx.fillStyle='#ff6b5a';npcs.forEach(n=>{mx.beginPath();mx.arc(P(n.x),P(n.z),3,0,7);mx.fill()});
-  const x=P(S.px),y=P(S.py);
+  FD.G.forEach(g=>{mx.fillRect(P(g-FD.HALF),Q(-FD.EDGE),FD.HALF*2*sc,FD.EDGE*2*sc);mx.fillRect(P(-FD.EDGE),Q(g-FD.HALF),FD.EDGE*2*sc,FD.HALF*2*sc)});
+  mx.strokeStyle='#8996a1';mx.lineWidth=FD.HALF*2*sc;mx.lineJoin='round';mx.beginPath();   // 山道
+  HP.forEach((p,i)=>i?mx.lineTo(P(p.x),Q(p.z)):mx.moveTo(P(p.x),Q(p.z)));mx.stroke();
+  const L=HL.LOT;mx.fillStyle='#6f7b86';mx.fillRect(P(L.x0),Q(L.z0),(L.x1-L.x0)*sc,(L.z1-L.z0)*sc);   // 駐車場
+  mx.fillStyle='#fff';mx.font='bold 9px sans-serif';mx.fillText('P',P(L.x0)+1,Q(L.z0)+8);
+  SIGS.forEach(s=>{mx.fillStyle='#'+LAMP_ON[light(s.i,s.j,myAxis())].toString(16).padStart(6,'0');mx.fillRect(P(FD.G[s.i])-2,Q(FD.G[s.j])-2,4,4)});
+  mx.fillStyle='#ff6b5a';npcs.forEach(n=>{mx.beginPath();mx.arc(P(n.x),Q(n.z),2.5,0,7);mx.fill()});
+  const x=P(S.px),y=Q(S.py);
   mx.fillStyle='#ffd400';mx.beginPath();mx.arc(x,y,4.5,0,7);mx.fill();
   mx.strokeStyle='#ffd400';mx.lineWidth=2;mx.beginPath();mx.moveTo(x,y);mx.lineTo(x+Math.sin(S.th)*12,y-Math.cos(S.th)*12);mx.stroke();
 }
