@@ -65,7 +65,10 @@ function weakFromMission(k,ok,n){
    ・スピード調整：直線のまん中あたりで、制限速度の少し下（-8〜+1km/h）を保てたか
    ・車線キープ：区間ごとに、左の車線のまん中を走れたか
    ・車間距離：前に車がいた区間で、近づきすぎなかったか
-   ルートから外れても、次の交差点から自動でゴールまでの道を作りなおす。 */
+   ルートから外れても、次の交差点から自動でゴールまでの道を作りなおす。
+   ルートは毎回、苦手の記録（weak）から選びなおす（rtMake）：曲がるのが苦手なら曲がる交差点が多い道、
+   ペダルが苦手なら信号や「止まれ」が多い道、速度・車線が苦手ならまっすぐな道が長いルートにする。
+   これから走る道は、道路の上に薄い緑の線で出す（rtLine）。 */
 const RT_NODES=[[1,2],[1,1],[2,1],[2,0],[3,0],[3,1],[3,2],[3,3],[2,3],[1,3]];   // 通る交差点（FD.G の番号）
 const RT_GOAL=[1,3],RT_GOAL_FROM=[1,2];   // 最後は (1,3) を北へ出て、スタートの位置がゴール（(1,2) から来たら Uターンになるので、そのルートは使わない）
 const RT_END_Z=()=>FD.G[2]+FD.SP/2;
@@ -94,20 +97,106 @@ function rtLeg(W,k){
 const rtWord=l=>l.dir===0?'まっすぐ':l.corner?'道なりに'+(l.dir>0?'右':'左')+'へ':(l.dir>0?'右折':'左折');
 /* 案内する次の交差点の番号（今出たばかりの交差点は、行き先が決まる前でも飛ばす） */
 const rtNext=W=>W.k+(W.pend&&W.k<W.route.length&&vEq(W.pend,W.route[W.k])?1:0);
+/* ---- 苦手に合わせたルート選び ---- */
+/* ルートの中身を数える：曲がる交差点・止まる場所（止まれ）・信号・まっすぐ通る交差点・30km/hの区間 */
+function rtCount(route){
+  const W={route,in0:[0,-1]},c={turn:0,stop:0,sig:0,str:0,zone:0,len:route.length};
+  route.forEach((n,k)=>{
+    const l=rtLeg(W,k),kd=kindOf(n[0],n[1]),ax=l.inD[0]?'h':'v';
+    if(l.dir!==0&&!l.corner)c.turn++;
+    if(kd==='T'&&stopAxis(n[0],n[1])===ax)c.stop++;
+    if(kd==='sig')c.sig++;
+    if(l.dir===0)c.str++;
+    if(k>0){const a=route[k-1];if([a[0],a[1],n[0],n[1]].every(v=>v===1||v===2))c.zone++}
+  });
+  return c;
+}
+/* 苦手の項目ごとに、ルートのどこを多くしたいか */
+const RT_WANT={
+  turn:c=>c.turn*1.2,
+  pedal:c=>c.stop*1.2+c.sig*.6,
+  speed:c=>c.str*1.6+c.zone*.4-c.turn*.3,
+  lane:c=>c.str*1.5-c.turn*.2,
+  dist:c=>c.sig*.6+c.str*.6,
+};
+const RT_WHY={turn:'曲がる交差点が多い',pedal:'信号や「止まれ」が多い',speed:'まっすぐな道と30km/hの区間が多い',lane:'まっすぐな道が長い',dist:'車の多い信号の道を走る'};
+/* スタートから少し寄り道して、ゴールへもどるルートをたくさん作り、苦手に合うものを選ぶ */
+function rtMake(focus){
+  const N=FD.G.length,wt={};let last='';
+  try{last=localStorage.getItem('dc_route')||''}catch(e){}
+  WK_KEYS.forEach(k=>wt[k]=focus.includes(k)?1+(weak[k]?weak[k].v:.5):.1);   // 苦手度が高いほど重く
+  let best=null;
+  for(let t=0;t<400;t++){
+    const r=[[1,2]];let prev=[1,3];const steps=4+Math.floor(Math.random()*6);
+    for(let s=0;s<steps;s++){
+      const n=r[r.length-1],nb=DIRS.map(([a,b])=>[n[0]+a,n[1]+b]).filter(m=>m[0]>=0&&m[1]>=0&&m[0]<N&&m[1]<N&&!vEq(m,prev));
+      const m=nb[Math.floor(Math.random()*nb.length)];prev=n;r.push(m);
+    }
+    const tail=rtPath(r[r.length-1],prev);
+    if(tail.length<2&&!vEq(tail[0],RT_GOAL))continue;
+    const route=r.concat(tail.slice(1));
+    if(!vEq(route[route.length-1],RT_GOAL)||route.length<8||route.length>14)continue;
+    const c=rtCount(route);
+    let sc=WK_KEYS.reduce((a,k)=>a+wt[k]*RT_WANT[k](c),0)/route.length*10;   // 交差点1つあたりの濃さ
+    sc-=Math.abs(route.length-11)*.6;                    // 長さは2〜3分くらい
+    if(route.join(';')===last)sc-=3;                    // 前回とまったく同じ道は、なるべくさける
+    sc+=Math.random()*.8;
+    if(!best||sc>best.sc)best={route,sc,c};
+  }
+  if(!best){const route=RT_NODES.map(n=>n.slice());best={route,c:rtCount(route)}}
+  try{localStorage.setItem('dc_route',best.route.join(';'))}catch(e){}
+  return best;
+}
+/* ---- 道路の上の、薄い緑の案内線 ---- */
+const gR=new THREE.Group();gF.add(gR);
+const M_GUIDE=new THREE.MeshBasicMaterial({color:0x6dff9b,transparent:true,opacity:.38,depthWrite:false});
+let rtLineKey='';
+function rtLine(){
+  const W=S.W,on=MS[sel].k==='weak'&&W&&!W.done,nk=on?rtNext(W):0;
+  gR.visible=!!on;if(!on){rtLineKey='';return}
+  const key=W.route.join(';')+'|'+nk;if(key===rtLineKey)return;rtLineKey=key;
+  while(gR.children.length)gR.remove(gR.children[0]);
+  if(nk>=W.route.length)return;                        // ルートから外れたあと：次の交差点で作りなおすまで出さない
+  const H=FD.HALF,LN=FD.LANE,G=FD.G,left=d=>[d[1],-d[0]];   // 進む向きの左（左側通行）
+  const at=(n,d,a,b)=>[G[n[0]]+d[0]*a+left(d)[0]*LN*b,G[n[1]]+d[1]*a+left(d)[1]*LN*b];
+  const pts=[];
+  const l0=rtLeg(W,nk),n0=W.route[nk];
+  pts.push(at(n0,l0.inD,-FD.SP+H,1));                  // 1つ前の交差点を出たところから
+  for(let k=nk;k<W.route.length;k++){
+    const l=rtLeg(W,k),n=W.route[k],A=at(n,l.inD,-H,1),B=at(n,l.out,H,1);
+    pts.push(A);
+    if(l.dir!==0){                                     // 曲がるところは、ゆるいカーブ
+      const C=[G[n[0]]+(left(l.inD)[0]+left(l.out)[0])*LN,G[n[1]]+(left(l.inD)[1]+left(l.out)[1])*LN];
+      for(let t=1;t<8;t++){const u=t/8,a=(1-u)*(1-u),b=2*u*(1-u),c=u*u;pts.push([A[0]*a+C[0]*b+B[0]*c,A[1]*a+C[1]*b+B[1]*c])}
+    }
+    pts.push(B);
+  }
+  if(vEq(W.route[W.route.length-1],RT_GOAL))pts.push([G[1]-LN,RT_END_Z()]);
+  for(let k=0;k<pts.length-1;k++){
+    const [x0,z0]=pts[k],[x1,z1]=pts[k+1],L=Math.hypot(x1-x0,z1-z0);if(L<.5)continue;
+    const m=new THREE.Mesh(new THREE.BoxGeometry(16,.1,L+(L>30?0:2)),M_GUIDE);
+    m.position.set((x0+x1)/2,.64,(z0+z1)/2);m.rotation.y=Math.atan2(x1-x0,z1-z0);gR.add(m);
+  }
+  const g=new THREE.Mesh(new THREE.BoxGeometry(60,.1,8),new THREE.MeshBasicMaterial({color:0x6dff9b,transparent:true,opacity:.75,depthWrite:false}));
+  if(vEq(W.route[W.route.length-1],RT_GOAL)){g.position.set(G[1]-LN,.66,RT_END_Z());gR.add(g)}   // ゴールの線
+}
 const myHead=()=>Math.abs(Math.sin(S.th))>Math.abs(Math.cos(S.th))?[Math.sign(Math.sin(S.th)),0]:[0,Math.sign(-Math.cos(S.th))];
 
 function weakBegin(){
   let focus=planFocus()||weakTop(),noData=!WK_KEYS.some(k=>weak[k]);   // 今日のメニューのテーマ（plan.js）を優先
   if(!focus.length)focus=['turn','pedal'];
-  S.W={focus,noData,res:{},before:{},route:RT_NODES.map(n=>n.slice()),in0:[0,-1],k:0,off:0,cur:null,good0:0,
+  const mk=rtMake(focus);
+  S.W={focus,noData,res:{},before:{},route:mk.route,cnt:mk.c,in0:[0,-1],k:0,off:0,cur:null,good0:0,
        leg:null,ap:null,st:null,done:false};
   focus.forEach(k=>{S.W.res[k]={ok:0,ng:0};S.W.before[k]=weak[k]?weak[k].v:null});
   S.px=FD.G[1]-FD.LANE;S.py=FD.G[2]+FD.SP/2;
   freeBegin(focus.includes('dist')?14:FD.NPC);       // 車間が苦手なら、まわりの車を多くする
   legStart();S.W.st={h0:S.F.harsh};                  // 最初の発進もチェック
   const names=focus.map(k=>'「'+WK[k].n+'」').join('と');
-  coachNote('AIコーチ：今日は決まったルートを走ります。地図の青い線にそって、ゴールまで走ろう。テーマは'+names+'！',true);
-  S.F.noteT=5;
+  const top=focus.slice().sort((a,b)=>(weak[b]?weak[b].v:0)-(weak[a]?weak[a].v:0))[0];
+  S.W.why=RT_WHY[top]?'「'+WK[top].n+'」の練習に、'+RT_WHY[top]+'ルートを選びました':'';
+  coachNote('AIコーチ：'+(S.W.why?S.W.why+'。':'今日は決まったルートを走ります。')+'道路の緑の線にそって、ゴールまで走ろう。テーマは'+names+'！',true);
+  S.F.noteT=6;rtLineKey='';
 }
 function legStart(){const F=S.F;S.W.leg={t:0,d:0,lane:0,mid:0,spd:0,near:0,tail0:F.tail,hits0:F.hits}}
 /* 課題の結果を1つ記録（テーマの項目だけ） */
@@ -130,7 +219,7 @@ function rtExit(now){
     W.k++;
   }else{
     if(W.k<W.route.length&&vEq(n,W.route[W.k])&&l.dir!==0)rtRes('turn',false);
-    W.off++;coachNote('AIコーチ：ルートから外れました。次の交差点から、地図の青い線にそってもどろう。',false);
+    W.off++;coachNote('AIコーチ：ルートから外れました。次の交差点で、新しい道を緑の線で出します。',false);
     W.k=W.route.length;                               // 次の交差点で道を作りなおす
   }
   if(!now)legStart();
@@ -202,6 +291,7 @@ function weakProg(){const W=S.W;if(!W)return 0;return W.done?1:clamp(W.k/(W.rout
 /* 終わったときの結果。課題の結果で苦手度を更新して、前後を見せる */
 function weakReport(){
   const W=S.W;let h='<div class="rep"><b>AIコーチの結果</b><span class="note">今日のテーマ：'+W.focus.map(k=>WK[k].n).join('・')+'</span>'
+    +(W.why?'<span class="note">ルート選び：'+W.why+'（曲がる交差点 '+W.cnt.turn+'・止まる場所 '+(W.cnt.stop+W.cnt.sig)+'・まっすぐ '+W.cnt.str+'）</span>':'')
     +'<span class="note">ルート：'+(W.done?'ゴールまで走りきりました ✓':'途中で終了しました')+(W.off?'（ルートから外れた回数 '+W.off+'回）':'')+'</span><ul>';
   W.focus.forEach(k=>{
     const r=W.res[k],n=r.ok+r.ng;

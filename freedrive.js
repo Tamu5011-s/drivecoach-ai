@@ -488,21 +488,24 @@ function freeReport(){
 
 /* ---- ミニマップ（右上）：道路・信号の色・まわりの車・自分 ---- */
 const mm=$('mm'),mx=mm.getContext('2d');
+/* 地図はタップで大きくなる（もう一度タップでもどる）。AIコーチの練習では街だけを大きく見せる */
+mm.addEventListener('click',()=>{const b=mm.classList.toggle('big');mm.width=mm.height=b?360:150});
 function drawMini(){
-  const X0=-FD.EDGE-40,X1=2760,Z0=-FD.EDGE-40,W=mm.width,sc=W/(X1-X0),oy=(W-(-2*Z0)*sc)/2;
+  rtLine();                                            // 道路の上の緑の案内線（coach.js）
+  const city=MS[sel].k==='weak',X0=-FD.EDGE-40,X1=city?FD.EDGE+40:2760,Z0=-FD.EDGE-40,W=mm.width,sc=W/(X1-X0),oy=(W-(-2*Z0)*sc)/2;
   const P=v=>(v-X0)*sc,Q=v=>oy+(v-Z0)*sc;   // P：東西、Q：南北
-  mx.clearRect(0,0,W,W);mx.fillStyle='rgba(30,50,40,.75)';mx.fillRect(0,0,W,W);
+  mx.clearRect(0,0,W,W);mx.fillStyle=W>200?'#1e3228':'rgba(30,50,40,.75)';mx.fillRect(0,0,W,W);
   mx.fillStyle='#8996a1';
   FD.G.forEach(g=>{mx.fillRect(P(g-FD.HALF),Q(-FD.EDGE),FD.HALF*2*sc,FD.EDGE*2*sc);mx.fillRect(P(-FD.EDGE),Q(g-FD.HALF),FD.EDGE*2*sc,FD.HALF*2*sc)});
   mx.strokeStyle='#8996a1';mx.lineWidth=FD.HALF*2*sc;mx.lineJoin='round';mx.beginPath();   // 山道
   HP.forEach((p,i)=>i?mx.lineTo(P(p.x),Q(p.z)):mx.moveTo(P(p.x),Q(p.z)));mx.stroke();
   const L=HL.LOT;mx.fillStyle='#6f7b86';mx.fillRect(P(L.x0),Q(L.z0),(L.x1-L.x0)*sc,(L.z1-L.z0)*sc);   // 駐車場
   mx.fillStyle='#fff';mx.font='bold 9px sans-serif';mx.fillText('P',P(L.x0)+1,Q(L.z0)+8);
-  // AIコーチと練習：これから走るルート（青い線）と、ゴール（旗）
+  // AIコーチと練習：これから走るルート（緑の線）と、ゴール（旗）
   if(MS[sel].k==='weak'&&S.W&&S.W.route){
     const W=S.W,pts=[[S.px,S.py]].concat(W.route.slice(rtNext(W)).map(([i,j])=>[FD.G[i],FD.G[j]]));
     if(vEq(W.route[W.route.length-1],RT_GOAL))pts.push([FD.G[1],RT_END_Z()]);
-    mx.strokeStyle='rgba(80,180,255,.95)';mx.lineWidth=4;mx.lineJoin='round';mx.lineCap='round';mx.beginPath();
+    mx.strokeStyle='rgba(109,255,155,.95)';mx.lineWidth=W>200?6:4;mx.lineJoin='round';mx.lineCap='round';mx.beginPath();
     pts.forEach(([x,z],k)=>k?mx.lineTo(P(x),Q(z)):mx.moveTo(P(x),Q(z)));mx.stroke();
     mx.fillStyle='#fff';mx.font='bold 11px sans-serif';mx.fillText('🏁',P(FD.G[1])-6,Q(RT_END_Z())+4);
   }
@@ -511,4 +514,6 @@ function drawMini(){
   const x=P(S.px),y=Q(S.py);
   mx.fillStyle='#ffd400';mx.beginPath();mx.arc(x,y,4.5,0,7);mx.fill();
   mx.strokeStyle='#ffd400';mx.lineWidth=2;mx.beginPath();mx.moveTo(x,y);mx.lineTo(x+Math.sin(S.th)*12,y-Math.cos(S.th)*12);mx.stroke();
+  mx.font=(W>200?16:12)+'px sans-serif';mx.fillStyle='#fff';
+  mx.fillText(W>200?'✕ タップでもどす':'🔍',W>200?8:W-17,W>200?W-10:W-5);
 }

@@ -342,3 +342,6 @@ html.touch .pedal i{border-radius:13px}
 .pedal .tick.hit{border-top-color:#ffd400}
 .pedal .tick.hit::before{background:#ffd400;color:#111}
 .pedal .knob{z-index:2}
+/* 地図：タップで大きく（画面のまん中に、街ぜんぶ） */
+#mm{cursor:pointer;z-index:6}
+#mm.big,html.touch #mm.big{position:fixed;left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:min(88vw,70vh,420px);height:min(88vw,70vh,420px);z-index:30;box-shadow:0 8px 30px rgba(0,0,0,.6)}
