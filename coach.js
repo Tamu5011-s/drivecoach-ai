@@ -75,10 +75,10 @@ const RT_END_Z=()=>FD.G[2]+FD.SP/2;
 /* ゴールは2種類。苦手に合わせて選ぶ（rtGoalKind）
    pass：スタートの位置の線を通過したらゴール
    park：道路の左はしの緑の四角に、まっすぐ止めたらゴール（駐車やペダルが苦手な人向け） */
-const PARK_X=()=>FD.G[1]-38,PARK_W=26,PARK_L=50;   // 四角のまん中（車線より少し左はし寄り）・幅・長さ
+const PARK_X=()=>FD.G[1]-36,PARK_W=36,PARK_L=66;   // 四角のまん中（車線より少し左はし寄り）・幅・長さ
 function rtGoalKind(focus){return (prof&&prof.fear.includes('park'))||focus.includes('pedal')?'park':'pass'}
 /* 緑の四角に、まっすぐ止まっているか（前向き） */
-const parkIn=()=>Math.abs(S.px-PARK_X())<9&&Math.abs(S.py-RT_END_Z())<14&&Math.abs(wrapA(S.th))<.22;
+const parkIn=()=>Math.abs(S.px-PARK_X())<13&&Math.abs(S.py-RT_END_Z())<21&&Math.abs(wrapA(S.th))<.3;
 const UNIT_M=6.48;   // 街の長さ → メートル（車の速さ km/h と同じものさし）
 const vSub=(a,b)=>[Math.sign(a[0]-b[0]),Math.sign(a[1]-b[1])];
 const vEq=(a,b)=>a[0]===b[0]&&a[1]===b[1];
@@ -303,7 +303,7 @@ function stepW(dt){
     if(l.dir!==0&&!l.corner&&d!==null&&d<170&&r.good&&F.noteT<=0&&!R.inX)r.msg='▶ この先を'+rtWord(l)+'。ウインカーを出して、20km/h以下に減速しよう。';
   }else if(W.goal==='park'){
     const d=S.py-RT_END_Z();
-    nav=W.parkT>0?'🅿️ そのまま止まって…':'🅿️ 緑の四角に駐車（'+(d>14?'あと'+Math.round(d/UNIT_M)+'m':d<-14?'行きすぎ。Rでもどろう':'まっすぐ止めよう')+'）';
+    nav=W.parkT>0?'🅿️ そのまま止まって…':'🅿️ 緑の四角に駐車（'+(d>21?'あと'+Math.round(d/UNIT_M)+'m':d<-21?'行きすぎ。Rでもどろう':'まっすぐ止めよう')+'）';
     if(d<160&&d>-60&&!W.parkT&&F.noteT<=0&&r.good)r.msg='▶ ゆっくり近づいて、緑の四角の中にまっすぐ止めよう。行きすぎたら R（バック）でもどってOK。';
   }else nav='🏁 ゴールの線まで あと'+Math.max(0,Math.round((S.py-RT_END_Z())/UNIT_M))+'m';
   const hint=W.focus.includes('speed')?'　速度 '+(F.lim-8)+'〜'+F.lim+'km/h':'';
