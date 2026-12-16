@@ -135,9 +135,27 @@ function introOpen(){
   if(!TOUCH)return;
   let saved=null;try{saved=localStorage.getItem('dc_mode')}catch(e){}
   if(saved&&!ALWAYS_ASK)return;                      // ALWAYS_ASK（plan.js）のあいだは毎回出す
-  const box=$('intro');box.hidden=false;
-  box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{box.hidden=true;pickMode(b.dataset.pick)});
+  const box=$('intro'),card=box.querySelector('.icard');
+  if(!card.dataset.html)card.dataset.html=card.innerHTML;else card.innerHTML=card.dataset.html;   // 2枚目から戻す
+  box.hidden=false;
+  box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
+    pickMode(b.dataset.pick);                         // iPhone のセンサーの許可は、このボタンを押したときに聞く
+    if(b.dataset.pick==='dev')lockHelp(card,()=>box.hidden=true);else box.hidden=true;
+  });
   box.querySelector('[data-pick='+(saved||'dev')+']').focus();
+}
+/* 「ハンドルで遊ぶ」を選んだら：画面の向きを固定する方法を説明する（2枚目）。
+   画面が自動で回ると、ハンドルを切るたびに画面がくるくる回ってしまうため。
+   固定は縦向きのままでOK。横に持つと、ゲーム画面がセンサーを見て自動で横向きに回る（rotL / rotR）。 */
+function lockHelp(card,done){
+  const ios='<li><b>iPhone</b><ol><li>画面の右上から下にスワイプして、コントロールセンターを開く<small>（ホームボタンのある iPhone は、画面の下から上にスワイプ）</small></li><li>🔒 鍵のマーク「画面縦向きのロック」をタップして、オンにする</li></ol></li>';
+  const and='<li><b>Android</b><ol><li>画面の上から下にスワイプして、クイック設定を開く</li><li>「自動回転」をタップして、オフにする<small>（「縦向き」と出ればOK）</small></li></ol></li>';
+  card.innerHTML='<h1 id="intro-h">画面の向きを<br>固定しよう</h1>'
+    +'<p class="ilead">スマホを回すと画面も回ってしまうと、<br>ハンドルとして使えません。<br>始める前に、<b>画面が回らないように</b>してください。</p>'
+    +'<ul class="ilock">'+(IOS?ios+and:and+ios)+'</ul>'
+    +'<p class="note">縦向きのまま固定してOK。横に持つと、ゲーム画面が自動で横向きになります。<br>あとで元に戻すときは、同じところをもう一度タップ。</p>'
+    +'<button class="go ibig" id="ilockok">固定できた！</button>';
+  const ok=$('ilockok');ok.onclick=done;ok.focus();
 }
 
 /* スマホで画面を拡大（ピンチ・ダブルタップ）できないようにする。
