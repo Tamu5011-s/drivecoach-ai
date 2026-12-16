@@ -59,7 +59,7 @@ function weakFromMission(k,ok,n){
 /* ホーム画面の AIコーチのカード（問診・今日のメニュー）は plan.js */
 
 /* ---- AIコーチと練習（本番）：決まったルートを走って、場所に合った課題で評価する ----
-   ルートは街を1周（約2分半）。信号・「止まれ」・右折・左折・制限速度30km/hの区間・カーブがぜんぶ入っている。
+   ルートは3分くらいで走れる長さ。信号・「止まれ」・右折・左折・制限速度30km/hの区間・カーブがぜんぶ入っている。
    ・右折・左折：ルートで曲がる交差点ごとに、ウインカーと減速ができたか
    ・ペダル操作：赤信号・「止まれ」で、なめらかに止まれたか／止まったところから、なめらかに発進できたか
    ・スピード調整：直線のまん中あたりで、制限速度の少し下（-8〜+1km/h）を保てたか
@@ -111,6 +111,9 @@ function rtCount(route){
   });
   return c;
 }
+/* ルートを走るのにかかる、だいたいの時間（秒）。区間1つ約15秒、曲がる・止まるところで少し足す */
+const RT_SEC=190;   // ねらう長さ（秒）。ゴールまで3分くらい
+const rtSec=c=>15+c.len*15+c.turn*6+c.stop*5+c.sig*4;
 /* 苦手の項目ごとに、ルートのどこを多くしたいか */
 const RT_WANT={
   turn:c=>c.turn*1.2,
@@ -135,10 +138,11 @@ function rtMake(focus){
     const tail=rtPath(r[r.length-1],prev);
     if(tail.length<2&&!vEq(tail[0],RT_GOAL))continue;
     const route=r.concat(tail.slice(1));
-    if(!vEq(route[route.length-1],RT_GOAL)||route.length<8||route.length>14)continue;
-    const c=rtCount(route);
+    if(!vEq(route[route.length-1],RT_GOAL)||route.length<5)continue;
+    const c=rtCount(route),sec=rtSec(c);
+    if(sec>RT_SEC+15)continue;                           // 長すぎるルートは使わない
     let sc=WK_KEYS.reduce((a,k)=>a+wt[k]*RT_WANT[k](c),0)/route.length*10;   // 交差点1つあたりの濃さ
-    sc-=Math.abs(route.length-11)*.6;                    // 長さは2〜3分くらい
+    sc-=Math.abs(sec-RT_SEC)/10;                         // 3分くらいになるように
     if(route.join(';')===last)sc-=3;                    // 前回とまったく同じ道は、なるべくさける
     sc+=Math.random()*.8;
     if(!best||sc>best.sc)best={route,sc,c};
