@@ -91,20 +91,65 @@ canvas{width:100%;height:100%;object-fit:contain;display:block}
 .htab{position:fixed;left:0;right:0;bottom:0;width:auto!important;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
 .htab button{flex:1;background:none;border:0;color:var(--ink);font:inherit;font-size:.85rem;padding:8px 4px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
 .htab button span{font-size:1.6rem;line-height:1.1}
-/* 問診 */
-#qz{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px 16px;background:rgba(10,20,30,.55);overflow:auto}
+/* 問診：夜空の中で、光る丸（AIコーチ）が質問し、答えの吹き出しがふわふわ浮かぶ */
+#qz{position:fixed;inset:0;z-index:55;display:flex;justify-content:center;overflow:auto;color:#fff;
+  background:radial-gradient(90% 55% at 50% 22%,#1f5fa8 0%,#0c2f5c 50%,#06152c 100%);transition:opacity .4s ease}
 #qz[hidden]{display:none}
-.qcard{width:min(100%,420px);background:var(--panel);color:var(--ink);border-radius:18px;padding:20px 18px 14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
-.qstep{color:var(--blue);font-weight:700;font-size:.85rem}
-.qbar{height:6px;border-radius:3px;background:var(--bg);overflow:hidden}.qbar i{display:block;height:100%;background:var(--blue)}
-.qcard h2{margin:4px 0 0;font-size:1.3rem;line-height:1.4}
-.qcard .note{margin:0}
-.qopts{display:flex;flex-direction:column;gap:8px}
-.qo{text-align:left;font-size:1rem;padding:12px 14px;border-radius:12px}
-.qo[aria-pressed="true"]{border-color:var(--blue);background:var(--bg);background:color-mix(in srgb,var(--blue) 14%,var(--panel));color:var(--ink);font-weight:700}
-.qo[aria-pressed="true"]::before{content:"✓ ";color:var(--blue)}
-.qnext{font-size:1.15rem;padding:14px;border-radius:12px}
-.qback{background:none;border:0;color:var(--sub);font:inherit;font-size:.9rem;cursor:pointer;padding:6px}
+#qz.out{opacity:0}
+#qz::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.55;   /* 小さな星 */
+  background-image:radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1px 1px at 78% 12%,#fff,transparent),radial-gradient(1.5px 1.5px at 88% 46%,#cfe8ff,transparent),radial-gradient(1px 1px at 22% 62%,#fff,transparent),radial-gradient(1.5px 1.5px at 60% 82%,#cfe8ff,transparent),radial-gradient(1px 1px at 40% 30%,#fff,transparent),radial-gradient(1px 1px at 6% 88%,#fff,transparent)}
+.qcard{position:relative;width:min(100%,460px);min-height:100%;box-sizing:border-box;padding:12px 16px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
+.qtop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
+.qback,.qskip{background:none;border:0;color:rgba(255,255,255,.75);font:inherit;font-size:.9rem;cursor:pointer;padding:6px 4px;min-width:64px}
+.qback{text-align:left}.qskip{text-align:right}
+.qdots{display:flex;gap:6px}
+.qdots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25)}
+.qdots i.on{background:rgba(160,215,255,.8)}
+.qdots i.now{background:#fff;box-shadow:0 0 8px 2px rgba(160,215,255,.9)}
+/* AIコーチ（光る丸）と質問 */
+.qcoach,.qan{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.qorb{position:relative;width:76px;height:76px;flex:none}
+.qorb svg{position:relative;width:100%;height:100%;padding:17px;box-sizing:border-box;border-radius:50%;color:#fff;
+  background:radial-gradient(circle at 40% 35%,#8fd0ff,#2b8be6 60%,#1660b5);animation:wlGlow 3s ease-in-out infinite}
+.qorb i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(170,220,255,.6);opacity:0;animation:wlRing 3s ease-out infinite}
+.qorb i:nth-child(2){animation-delay:1.5s}
+.qsay{margin:4px 0 0;font-size:1.35rem;font-weight:700;line-height:1.45;text-shadow:0 0 16px rgba(140,210,255,.55);animation:wlIn .6s ease both}
+.qsub{margin:0;font-size:.85rem;color:rgba(255,255,255,.75);animation:wlIn .6s .1s ease both}
+/* 答えの吹き出し（雲のような形で、ふわふわ浮かぶ） */
+.qbubs{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;padding:6px 2px;flex:1;align-content:center}
+.qbubs.odd .qb:last-child{grid-column:1/-1;justify-self:center;width:62%}
+.qb{position:relative;display:flex;align-items:center;gap:6px;text-align:left;font:inherit;font-size:.98rem;font-weight:700;line-height:1.4;color:#fff;cursor:pointer;
+  padding:14px 14px;border-radius:30px;border:1.5px solid rgba(190,225,255,.5);
+  background:radial-gradient(120% 140% at 30% 20%,rgba(255,255,255,.28),rgba(140,190,240,.14) 60%,rgba(80,130,200,.1));
+  box-shadow:0 0 18px rgba(120,190,255,.25),inset 0 0 12px rgba(255,255,255,.12);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  opacity:0;animation:qIn .7s calc(.15s + var(--j)*.12s) ease forwards,qFloat calc(3.4s + var(--j)*.37s) calc(.9s + var(--j)*.2s) ease-in-out infinite alternate;
+  transition:border-color .2s,box-shadow .2s,background .2s}
+.qb:nth-child(even){margin-top:18px}
+.qb span{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.9);color:#1d5fae;font-size:.75rem}
+.qb[aria-pressed="true"]{border:2.5px solid #fff;background:radial-gradient(120% 140% at 30% 20%,rgba(255,255,255,.5),rgba(120,190,255,.35));
+  box-shadow:0 0 0 4px rgba(150,210,255,.35),0 0 28px 6px rgba(150,215,255,.7)}
+.qb[aria-pressed="true"] span{background:#ffd76a;color:#5a3d00}
+@keyframes qIn{from{opacity:0;transform:scale(.85);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes qFloat{from{translate:0 -4px}to{translate:0 5px}}
+/* 下のボタン */
+.qgo{align-self:center;width:min(100%,300px);font:inherit;font-size:1.15rem;font-weight:700;padding:13px;border-radius:999px;cursor:pointer;
+  border:0;background:#fff;color:#0b4f96;box-shadow:0 0 0 4px rgba(150,210,255,.25),0 0 26px rgba(150,215,255,.7);transition:opacity .2s}
+.qgo:disabled{opacity:1;background:rgba(255,255,255,.12);color:rgba(255,255,255,.45);cursor:default;box-shadow:none}
+/* 分析中の演出 */
+.qan{flex:1;justify-content:center;gap:12px}
+.qan .qorb{width:120px;height:120px}
+.qan .qorb svg{padding:28px}
+.busy .qorb svg{animation:wlGlow 1.2s ease-in-out infinite,qSpin 2.4s linear infinite}
+.busy .qorb i{animation-duration:1.4s}
+.ready .qorb svg{animation:wlGlow 3s ease-in-out infinite;background:radial-gradient(circle at 40% 35%,#b5ffd8,#2fbf7d 60%,#178a57)}
+@keyframes qSpin{to{transform:rotate(360deg)}}
+.qdot3 i{font-style:normal;animation:qBlink 1.2s infinite}.qdot3 i:nth-child(2){animation-delay:.2s}.qdot3 i:nth-child(3){animation-delay:.4s}
+@keyframes qBlink{0%,100%{opacity:.2}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .qb{animation:wlFade .6s calc(.1s + var(--j)*.1s) ease forwards}
+  .qorb svg,.busy .qorb svg{animation:none;box-shadow:0 0 30px 8px rgba(130,205,255,.6)}.qorb i{display:none}
+  .qsay,.qsub{animation:wlFade .5s ease both}
+}
 .back{background:transparent;color:var(--onblue);border:2px solid currentColor;border-radius:8px;padding:2px 10px;margin-bottom:6px;cursor:pointer}
 /* フリー走行：ミニマップと診断 */
 #mm{position:absolute;right:8px;top:64px;width:150px;height:150px;border-radius:10px;border:2px solid rgba(255,255,255,.6)}
