@@ -260,3 +260,31 @@ html.touch .gear{padding-right:36px}
 .ilock>li>b{color:var(--blue)}
 .ilock ol{margin:4px 0 0;padding-left:1.3em;font-size:.92rem;line-height:1.6}
 .ilock small{display:block;color:var(--sub);font-size:.78rem}
+/* ---- 最初の画面：AIコーチの紹介（ふんわり光って、順番に出てくる） ---- */
+#welcome{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px 18px;overflow:auto;color:#fff;
+  background:radial-gradient(120% 70% at 50% 30%,#2f86e0 0%,#0b5cad 45%,#06315f 100%);transition:opacity .45s ease}
+#welcome[hidden]{display:none}
+#welcome.out{opacity:0}
+.wl{width:min(100%,380px);display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
+.wl>*{opacity:0;animation:wlIn .9s ease forwards}
+.wl-orb{animation-delay:.1s}.wl-brand{animation-delay:.7s}#wl-h{animation-delay:1.1s}.wl-lead{animation-delay:1.6s}.wl-flow{animation-delay:2s}.wl-go{animation-delay:2.5s}
+@keyframes wlIn{from{opacity:0;transform:translateY(14px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+/* 光る丸：ゆっくり明るくなったり暗くなったり、まわりに光の輪が広がる */
+.wl-orb{position:relative;width:112px;height:112px;margin-bottom:6px}
+.wl-orb svg{position:relative;width:100%;height:100%;padding:24px;box-sizing:border-box;border-radius:50%;color:#fff;
+  background:radial-gradient(circle at 40% 35%,#8fd0ff,#2b8be6 60%,#1660b5);animation:wlGlow 3s ease-in-out infinite}
+.wl-orb i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(170,220,255,.7);animation:wlRing 3s ease-out infinite;opacity:0}
+.wl-orb i:nth-child(2){animation-delay:1s}.wl-orb i:nth-child(3){animation-delay:2s}
+@keyframes wlGlow{0%,100%{box-shadow:0 0 24px 6px rgba(120,200,255,.45)}50%{box-shadow:0 0 48px 16px rgba(150,215,255,.75)}}
+@keyframes wlRing{0%{transform:scale(1);opacity:.8}100%{transform:scale(2.1);opacity:0}}
+.wl-brand{margin:0;font-weight:700;letter-spacing:.08em;opacity:.9}
+#wl-h{margin:0;font-size:1.75rem;line-height:1.45;text-shadow:0 0 18px rgba(140,210,255,.6)}
+.wl-lead{margin:0;font-size:.92rem;line-height:1.8;color:rgba(255,255,255,.88)}
+.wl-flow{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+.wl-flow li{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:10px 4px;font-size:.8rem;line-height:1.4;font-weight:700}
+.wl-flow b{display:grid;place-items:center;width:26px;height:26px;margin:0 auto 4px;border-radius:50%;background:#fff;color:#0b5cad}
+.wl-flow small{display:block;font-weight:400;opacity:.8}
+.wl-go{width:100%;margin-top:8px;font-size:1.35rem;padding:16px;border-radius:14px;background:#fff;color:#0b5cad;box-shadow:0 0 28px rgba(150,215,255,.55)}
+/* 「動きを減らす」設定の人には、動かさずに、ゆっくり浮かび上がるだけにする */
+@keyframes wlFade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.wl>*{animation-name:wlFade}.wl-orb svg{animation:none;box-shadow:0 0 36px 10px rgba(130,205,255,.6)}.wl-orb i{display:none}}
