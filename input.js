@@ -133,6 +133,20 @@ if(TOUCH){
    iPhone の Safari は viewport の user-scalable=no を無視するので、ここでも止める。 */
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+/* ダブルタップで拡大されるのを止める。
+   iPhone の Safari は、ボタン以外（文字やカードのすき間など）をすばやく2回さわると拡大してしまう。
+   2回目のタッチが 350ミリ秒以内で近い場所なら、そのタッチを取り消す。
+   ボタン・入力・ゲームの操作部品は、そのまま（すばやく2回押せるように）。 */
+(function(){
+  let t0=0,x0=0,y0=0;
+  document.addEventListener('touchend',e=>{
+    if(e.touches.length||e.changedTouches.length!==1)return;
+    const c=e.changedTouches[0],now=e.timeStamp;
+    const quick=now-t0<350&&Math.hypot(c.clientX-x0,c.clientY-y0)<40;
+    t0=now;x0=c.clientX;y0=c.clientY;
+    if(quick&&!e.target.closest('button,input,select,textarea,a,summary,label,.tc,.gear,.qo')){e.preventDefault();t0=0}
+  },{passive:false});
+})();
 /* それでも拡大されてしまったとき（iPhone は拡大を完全には止められない）：
    ・指を離したら、自動でもとの大きさに戻す（viewport の設定を書きなおすと Safari が拡大をやめる）
    ・戻らないときのために「拡大をもとに戻す」ボタンを、拡大された画面の左上に出す */
@@ -146,10 +160,11 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault
     setTimeout(()=>{meta.content=BASE;place()},60);
   }
   function place(){   // ボタンを、今見えている範囲の左上に、拡大されても同じ大きさで出す
-    btn.hidden=!zoomed();
-    if(!btn.hidden)btn.style.transform='translate('+vv.offsetLeft+'px,'+vv.offsetTop+'px) scale('+(1/vv.scale)+')';
+    const z=zoomed();if(btn.hidden===z)btn.hidden=!z;   // 変わったときだけ書きかえる（0.5秒ごとの確認を軽くする）
+    if(z)btn.style.transform='translate('+vv.offsetLeft+'px,'+vv.offsetTop+'px) scale('+(1/vv.scale)+')';
   }
   vv.addEventListener('resize',place);vv.addEventListener('scroll',place);
+  setInterval(place,500);   // 拡大の知らせが来ない端末でも、ボタンが出るように0.5秒ごとにも確かめる
   document.addEventListener('touchend',e=>{if(!e.touches.length)setTimeout(unzoom,120)},{passive:true});
   btn.addEventListener('click',()=>{unzoom();setTimeout(()=>{if(zoomed())btn.textContent='2本の指をつまむように動かして、小さくしてね'},500)});
 })();
