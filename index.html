@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DriveCoach">
 <title>DriveCoach AI 3D</title>
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <!-- スマホで初めて開いたときだけ出る：操作方法を選ぶ画面（input.js の「最初の画面」） -->
@@ -29,26 +29,31 @@
 <p class="ilead">スマホを<b>横向き</b>にして両手で持ち、<br><b>ハンドルのように回す</b>と曲がります。<br>ペダルは親指で押します。</p>
 <button class="go ibig" data-pick="dev">📱 ハンドルで遊ぶ<small>おすすめ</small></button>
 <button class="sub ismall" data-pick="sim">👆 指で操作する</button>
-<p class="note">iPhone で「動作と方向へのアクセス」をたずねられたら「許可」を押してください。<br>操作はあとからホームの「操作」でいつでも変えられます。</p>
+<p class="note">iPhone で「動作と方向へのアクセス」をたずねられたら「許可」を押してください。<br>操作はあとからホームの「操作方法」でいつでも変えられます。</p>
 </div>
 </div>
+<!-- AIコーチの問診（plan.js） -->
+<div id="qz" role="dialog" aria-modal="true" aria-labelledby="qz-h" hidden><div class="qcard"></div></div>
 <div id="home">
-<div class="logo"><h1>DriveCoach AI</h1><p>3Dで、なめらかな運転を練習しよう</p></div>
-<canvas id="hv" width="480" height="267" aria-label="乗車中の車"></canvas>
-<div class="hinfo">乗車中：<b id="hcar"></b>　コイン <b class="coin">0</b></div>
-<div class="hbtn">
-<button class="go" id="hstart">🎯 ミッション<small>基本を1つずつ練習</small></button>
-<button class="go" id="hfree">🚗 フリー走行<small>街を自由に走る</small></button>
-<button class="go hw" id="hweakbtn">💪 苦手克服ドライブ<small>AIが苦手を見つけて集中練習</small></button>
-<button class="sub" id="hgarage">🧰 ガレージ・ガチャ</button>
-</div>
-<div class="hmode" role="group" aria-label="操作方法"><span>操作</span><button class="sub" data-mode="sim" aria-pressed="true">👆 指で操作</button><button class="sub" data-mode="dev" aria-pressed="false">📱 スマホをハンドルにする</button></div>
+<header class="hhead"><b class="brand">DriveCoach AI</b><span class="hcoin">コイン <b class="coin">0</b></span></header>
+<div class="hcarbox"><canvas id="hv" width="480" height="267" aria-label="乗車中の車"></canvas><span class="ctag" id="hcar"></span></div>
+<!-- 主役：AIコーチ（中身は plan.js が作る） -->
+<section class="hcoach" aria-label="AIコーチ">
+<div class="hc-lab"><span class="hc-ico"></span>AIコーチ</div>
+<div id="hcoach"></div>
+</section>
+<details class="hmodebox"><summary>操作方法：<b id="hmodecur"></b></summary>
+<div class="hmode" role="group" aria-label="操作方法"><button class="sub" data-mode="sim" aria-pressed="true">👆 指で操作</button><button class="sub" data-mode="dev" aria-pressed="false">📱 スマホをハンドルにする</button></div>
 <p class="note snote hsn"></p>
-<p class="hweak" id="hweak"></p>
-<p class="note">ミッションに成功すると、★の数×10コインがもらえます。</p>
+</details>
+<nav class="htab" aria-label="ほかの練習">
+<button id="hstart"><span aria-hidden="true">🎯</span>ミッション</button>
+<button id="hfree"><span aria-hidden="true">🚗</span>フリー走行</button>
+<button id="hgarage"><span aria-hidden="true">🧰</span>ガレージ</button>
+</nav>
 </div>
 <div id="menu" hidden>
-<header><button class="back" id="mhome">← ホーム</button><h1>ミッションを選ぶ</h1><p>ミッションを選ぶと、ゲーム画面で練習がはじまります</p></header>
+<header><button class="back" id="mhome">← ホーム</button><h1>ミッションを選ぶ</h1><p>ミッションを選ぶと、ゲーム画面で練習がはじまります。成功すると★の数×10コインがもらえます</p></header>
 <main>
 <section><h2>練習ミッション</h2><div class="missions" id="ml"></div></section>
 <section><h2>操作方法</h2>
@@ -96,15 +101,16 @@
      増やさないと、前に開いた人のブラウザに古いファイルが残って、新旧が混ざることがあります。 -->
 <button id="unzoom" hidden>🔍 拡大をもとに戻す</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="missions.js?v=21"></script>
-<script src="input.js?v=21"></script>
-<script src="touch.js?v=21"></script>
-<script src="cars.js?v=21"></script>
-<script src="render3d.js?v=21"></script>
-<script src="garage.js?v=21"></script>
-<script src="freedrive.js?v=21"></script>
-<script src="hill.js?v=21"></script>
-<script src="coach.js?v=21"></script>
-<script src="main.js?v=21"></script>
+<script src="missions.js?v=23"></script>
+<script src="input.js?v=23"></script>
+<script src="touch.js?v=23"></script>
+<script src="cars.js?v=23"></script>
+<script src="render3d.js?v=23"></script>
+<script src="garage.js?v=23"></script>
+<script src="freedrive.js?v=23"></script>
+<script src="hill.js?v=23"></script>
+<script src="coach.js?v=23"></script>
+<script src="plan.js?v=23"></script>
+<script src="main.js?v=23"></script>
 </body>
 </html>

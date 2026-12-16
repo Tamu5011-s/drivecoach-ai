@@ -14,12 +14,12 @@ const MISSION_WK={start:'pedal',keep:'speed',stopS:'pedal',lane:'lane',turn:'tur
 const WEAK_LINE=.25;   // 苦手度がこれ以上なら「苦手」とみなす
 
 /* ---- 苦手の記録 ---- */
-let weak={};   // 例 {turn:{v:.6,n:3}}  v=苦手度 n=記録した回数
+let weak={};   // 例 {turn:{v:.6,n:3,p:.7,d:'曲がる前のウインカー忘れが2回'}}  v=苦手度 n=記録した回数 p=前回の苦手度 d=最後に見つけた出来事
 try{const o=JSON.parse(localStorage.getItem('dc_weak')||'{}');
-  WK_KEYS.forEach(k=>{if(o[k]&&typeof o[k].v==='number')weak[k]={v:clamp(o[k].v,0,1),n:+o[k].n||1}})}catch(e){}
-function weakAdd(k,val){
+  WK_KEYS.forEach(k=>{if(o[k]&&typeof o[k].v==='number')weak[k]={v:clamp(o[k].v,0,1),n:+o[k].n||1,p:typeof o[k].p==='number'?o[k].p:null,d:o[k].d||''}})}catch(e){}
+function weakAdd(k,val,d){
   val=clamp(val,0,1);const o=weak[k];
-  weak[k]=o?{v:o.v*.6+val*.4,n:o.n+1}:{v:val,n:1};   // 新しい結果を4割まぜる（少しずつ変わる）
+  weak[k]=o?{v:o.v*.6+val*.4,n:o.n+1,p:o.v,d:d||''}:{v:val,n:1,p:null,d:d||''};   // 新しい結果を4割まぜる（少しずつ変わる）
   try{localStorage.setItem('dc_weak',JSON.stringify(weak))}catch(e){}
 }
 const pct=v=>Math.round(v*100)+'%';
@@ -38,30 +38,37 @@ function weakFromDrive(skip){
     dist:F.tail/T*5+F.hits*.3
   };
   if(F.turns)v.turn=(F.noSig+F.fastTurn)/(2*F.turns);
-  Object.keys(v).forEach(k=>{if(!(skip||[]).includes(k))weakAdd(k,v[k])});
+  // AIコーチが「この前の運転で〜ありました」と話すための、具体的な出来事（多いものから1つ）
+  const big=a=>{const x=a.filter(e=>e[0]>0).sort((p,q)=>q[1]-p[1])[0];return x?x[2]:''};
+  const s=Math.round,d={
+    pedal:big([[F.harsh,F.harsh,'急なアクセル・ブレーキが'+F.harsh+'回'],[F.sigRun,F.sigRun*4,'赤信号で交差点に入ったのが'+F.sigRun+'回'],[F.stopRun,F.stopRun*3,'「止まれ」で止まらなかったのが'+F.stopRun+'回'],[F.roll,F.roll*2,'坂道で後ろに下がったのが'+F.roll+'回']]),
+    speed:big([[s(F.spd),F.spd,'制限速度オーバーが'+s(F.spd)+'秒']]),
+    lane:big([[s(F.wrong),F.wrong*2,'右側（逆走）を走ったのが'+s(F.wrong)+'秒'],[s(F.cent),F.cent,'中央線の上を走ったのが'+s(F.cent)+'秒'],[s(F.off),F.off,'道路からはみ出したのが'+s(F.off)+'秒'],[F.rail,F.rail*3,'ガードレールにこすったのが'+F.rail+'回']]),
+    dist:big([[F.hits,F.hits*10,'まわりの車とぶつかったのが'+F.hits+'回'],[s(F.tail),F.tail,'前の車に近づきすぎたのが'+s(F.tail)+'秒']]),
+    turn:big([[F.noSig,F.noSig*2,'曲がる前のウインカー忘れが'+F.noSig+'回'],[F.fastTurn,F.fastTurn,'速いまま曲がったのが'+F.fastTurn+'回']])
+  };
+  Object.keys(v).forEach(k=>{if(!(skip||[]).includes(k))weakAdd(k,v[k],d[k])});
 }
 /* ミッションの結果を記録（★3つ＝苦手度0、失敗＝1） */
-function weakFromMission(k,ok,n){if(MISSION_WK[k])weakAdd(MISSION_WK[k],ok?(3-n)/3:1)}
-
-/* ---- ホーム画面の「AIコーチが見つけた苦手」 ---- */
-function weakHome(){
-  const top=weakTop(),el=$('hweak');
-  if(!top.length){el.innerHTML='AIコーチ：ミッションやフリー走行をすると、あなたの苦手を見つけます。';return}
-  if(weak[top[0]].v<WEAK_LINE){el.innerHTML='AIコーチ：今のところ大きな苦手はありません！この調子。';return}
-  el.innerHTML='AIコーチが見つけた苦手：'+top.map(k=>'<b>'+WK[k].n+'</b>（'+pct(weak[k].v)+'）').join('、');
+function weakFromMission(k,ok,n){
+  if(!MISSION_WK[k])return;
+  const nm='ミッション「'+MS[sel].n+'」';
+  weakAdd(MISSION_WK[k],ok?(3-n)/3:1,!ok?nm+'の失敗が1回':n<3?nm+'で★'+n+'つの結果が1回':'');
 }
+
+/* ホーム画面の AIコーチのカード（問診・今日のメニュー）は plan.js */
 
 /* ---- 苦手克服ドライブ ---- */
 function weakBegin(){
-  let focus=weakTop(),noData=!focus.length;
-  if(noData)focus=['turn','pedal'];
+  let focus=planFocus()||weakTop(),noData=!WK_KEYS.some(k=>weak[k]);   // 今日のメニューのテーマ（plan.js）を優先
+  if(!focus.length)focus=['turn','pedal'];
   S.W={focus,noData,ti:0,task:null,gap:2.5,res:{},before:{}};
   focus.forEach(k=>{S.W.res[k]={ok:0,ng:0};S.W.before[k]=weak[k]?weak[k].v:null});
   S.px=FD.G[1]-FD.LANE;S.py=FD.G[2]+FD.SP/2;
   freeBegin(focus.includes('dist')?14:FD.NPC);       // 車間が苦手なら、まわりの車を多くする
   const names=focus.map(k=>'「'+WK[k].n+'」').join('と');
-  coachNote(noData?'AIコーチ：まだデータが少ないので、基本の'+names+'から練習しよう！'
-                  :'AIコーチ：あなたの苦手は'+names+'。今日はここを集中して練習しよう！',true);
+  coachNote(noData?'AIコーチ：今日のテーマは'+names+'。基本から、いっしょに練習しよう！'
+                  :'AIコーチ：今日のテーマは'+names+'。ここを集中して練習しよう！',true);
   S.F.noteT=4;
 }
 /* 前にある、いちばん近い交差点 */
@@ -145,10 +152,10 @@ function weakProg(){return S.W&&S.W.task?clamp(S.W.task.p,0,1):0}
 
 /* 終わったときの結果。課題の結果で苦手度を更新して、前後を見せる */
 function weakReport(){
-  const W=S.W;let h='<div class="rep"><b>苦手克服の結果</b><span class="note">今日のテーマ：'+W.focus.map(k=>WK[k].n).join('・')+'</span><ul>';
+  const W=S.W;let h='<div class="rep"><b>AIコーチの結果</b><span class="note">今日のテーマ：'+W.focus.map(k=>WK[k].n).join('・')+'</span><ul>';
   W.focus.forEach(k=>{
     const r=W.res[k],n=r.ok+r.ng;
-    if(n)weakAdd(k,r.ng/n);
+    if(n)weakAdd(k,r.ng/n,r.ng?'AIコーチの課題で、うまくいかなかったのが'+r.ng+'回':'');
     const b=W.before[k],a=weak[k]?weak[k].v:null;
     h+='<li>'+WK[k].n+'：課題クリア '+r.ok+' / '+n+'回'
       +(n&&a!==null?'<br><small>苦手度 '+(b===null?'はじめて':pct(b))+' → '+pct(a)+(b!==null&&a<b?'　よくなりました！':'')+'</small>':'<br><small>課題が終わる前に終了しました</small>')+'</li>';

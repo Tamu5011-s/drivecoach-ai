@@ -53,21 +53,58 @@ canvas{width:100%;height:100%;object-fit:contain;display:block}
 .wk .sub{min-width:7em}
 .wk .sub[aria-pressed="true"]{background:#ff9a1a;color:#111;border-color:#ff9a1a}
 /* ホーム画面 */
-#home{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 16px;background:linear-gradient(var(--blue) 0 34%,var(--bg) 34%)}
-#home .logo{text-align:center;color:var(--onblue)}
-#home .logo h1{margin:0;font-size:2.4rem;letter-spacing:.04em;line-height:1.2}
-#home .logo p{margin:4px 0 0;opacity:.9}
-#hv{width:min(100%,480px);height:auto;aspect-ratio:9/5;border-radius:14px;border:2px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.18)}
-.hinfo{color:var(--sub);font-size:.95rem;text-align:center}
-.hinfo b{color:var(--ink)}
-.hbtn{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(100%,400px)}
-.hbtn button{font-size:1.2rem;padding:14px 10px;border-radius:12px;font-weight:700;line-height:1.3}
-.hbtn button small{display:block;font-size:.75rem;font-weight:400;opacity:.9;margin-top:2px}
-.hbtn .hw,.hbtn .sub{grid-column:1/-1}
-.hbtn .hw{background:var(--good);color:#fff}
-.hbtn .sub{border-width:3px;font-size:1.05rem;padding:10px}
-.hweak{margin:0;max-width:400px;text-align:center;font-size:.9rem;color:var(--sub)}
-.hweak b{color:var(--bad)}
+#home{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 16px calc(84px + env(safe-area-inset-bottom,0px))}
+#home>*{width:min(100%,460px)}
+.hhead{background:none;color:var(--ink);padding:0;display:flex;justify-content:space-between;align-items:center}
+.hhead .brand{color:var(--blue);font-size:1.35rem;letter-spacing:.02em}
+.hcoin{color:var(--sub);font-size:.95rem}.hcoin b{color:var(--ink)}
+.hcarbox{position:relative}
+#hv{display:block;width:100%;height:auto;aspect-ratio:5/2;object-fit:cover;border-radius:14px}
+.ctag{position:absolute;left:12px;bottom:10px;background:rgba(20,30,40,.78);color:#fff;font-size:.85rem;padding:3px 10px;border-radius:8px}
+/* 主役：AIコーチのカード */
+.hcoach{border:3px solid var(--blue);border-radius:18px;padding:18px 18px 14px;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.hc-lab{display:flex;align-items:center;gap:6px;color:var(--blue);font-weight:700}
+.hc-ico svg{width:26px;height:26px;display:block}
+.hc-t{margin:8px 0 6px;font-size:1.5rem;line-height:1.35}
+.hc-r{margin:0;color:var(--sub);font-size:.95rem;line-height:1.75}
+.hc-ins{list-style:none;margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--bg);font-size:.88rem;line-height:1.6}
+.hc-steps{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.hc-steps li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;border:2px solid var(--line)}
+.hc-steps li>b{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--sub);font-size:.85rem}
+.hc-steps li span{font-weight:700;line-height:1.4}
+.hc-steps small{display:block;font-weight:400;color:var(--sub);font-size:.8rem}
+.hc-steps li.now{border-color:var(--blue)}
+.hc-steps li.now>b{background:var(--blue);color:var(--onblue)}
+.hc-steps li.done{opacity:.65}
+.hc-steps li.done>b{background:var(--good);color:#fff}
+.hc-go{width:100%;margin-top:14px;font-size:1.35rem;padding:16px 12px;border-radius:12px}
+.hc-fin{margin:12px 0 0;font-weight:700;color:var(--good);text-align:center}
+.hc-st{margin:10px 0 0;text-align:center;font-size:.95rem}
+.hc-st .stars{font-size:1.25rem}
+.hc-st .up{color:var(--good)}.hc-st .down{color:var(--bad)}
+.hc-redo{display:block;margin:6px auto 0;background:none;border:0;color:var(--sub);text-decoration:underline;font:inherit;font-size:.82rem;cursor:pointer;padding:4px}
+/* 操作方法（たたんでおく） */
+.hmodebox summary{cursor:pointer;color:var(--sub);padding:4px 2px}
+.hmodebox summary b{color:var(--ink)}
+.hmodebox .hmode{margin:8px 0}
+/* 下のタブ（ほかの練習） */
+.htab{position:fixed;left:0;right:0;bottom:0;width:auto!important;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+.htab button{flex:1;background:none;border:0;color:var(--ink);font:inherit;font-size:.85rem;padding:8px 4px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.htab button span{font-size:1.6rem;line-height:1.1}
+/* 問診 */
+#qz{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px 16px;background:rgba(10,20,30,.55);overflow:auto}
+#qz[hidden]{display:none}
+.qcard{width:min(100%,420px);background:var(--panel);color:var(--ink);border-radius:18px;padding:20px 18px 14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
+.qstep{color:var(--blue);font-weight:700;font-size:.85rem}
+.qbar{height:6px;border-radius:3px;background:var(--bg);overflow:hidden}.qbar i{display:block;height:100%;background:var(--blue)}
+.qcard h2{margin:4px 0 0;font-size:1.3rem;line-height:1.4}
+.qcard .note{margin:0}
+.qopts{display:flex;flex-direction:column;gap:8px}
+.qo{text-align:left;font-size:1rem;padding:12px 14px;border-radius:12px}
+.qo[aria-pressed="true"]{border-color:var(--blue);background:var(--bg);background:color-mix(in srgb,var(--blue) 14%,var(--panel));color:var(--ink);font-weight:700}
+.qo[aria-pressed="true"]::before{content:"✓ ";color:var(--blue)}
+.qnext{font-size:1.15rem;padding:14px;border-radius:12px}
+.qback{background:none;border:0;color:var(--sub);font:inherit;font-size:.9rem;cursor:pointer;padding:6px}
 .back{background:transparent;color:var(--onblue);border:2px solid currentColor;border-radius:8px;padding:2px 10px;margin-bottom:6px;cursor:pointer}
 /* フリー走行：ミニマップと診断 */
 #mm{position:absolute;right:8px;top:64px;width:150px;height:150px;border-radius:10px;border:2px solid rgba(255,255,255,.6)}
@@ -81,9 +118,9 @@ canvas{width:100%;height:100%;object-fit:contain;display:block}
 /* スマホ向け：ホームの操作切り替え・上のボタン・タッチ操作 */
 .hmode{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 .hmode span{color:var(--sub);font-size:.9rem}
-.hmode .sub{padding:6px 12px;font-size:.95rem}
+.hmode .sub{padding:4px 10px;font-size:.85rem}
 .hmode .sub[aria-pressed="true"]{background:var(--blue);color:var(--onblue);border-color:var(--blue)}
-.hsn{margin:0;max-width:400px;text-align:center}
+.hsn{margin:0;max-width:420px;text-align:center;font-size:.78rem}
 .top{gap:6px;padding:6px 8px}
 .top .sub{padding:4px 8px;white-space:nowrap}
 #combo{white-space:nowrap;font-size:.9rem}

@@ -1,7 +1,7 @@
 /* 画面の切り替え（メニュー⇔ゲーム）、開始・終了、毎フレームのループ。 */
 /* ファイルがそろっているかの確認（足りないとき、画面の上に知らせます） */
 (function(){
-  const NEED={stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js',touchTick:'touch.js',hillAt:'hill.js'};
+  const NEED={planDone:'plan.js',stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js',touchTick:'touch.js',hillAt:'hill.js'};
   const lack=Object.keys(NEED).filter(k=>new Function('return typeof '+k)()==='undefined').map(k=>NEED[k]);
   if(lack.length){const w=document.createElement('div');w.className='gmsg';w.style.cssText='color:var(--bad);margin:12px';
     w.textContent='足りないファイルがあります：'+[...new Set(lack)].join('、')+'（index.html と同じフォルダに置いてください）';document.body.prepend(w)}
@@ -40,14 +40,18 @@ function finish(ok){
   let got=0;if(n){try{addCoins(n*10);got=n*10}catch(e){console.error(e)}}
   if(n>best[sel]){best[sel]=n;try{localStorage.setItem('dc_best2',JSON.stringify(best))}catch(e){}}
   const R=$('res');R.hidden=false;
-  R.innerHTML=(fr?'<b class="big res-ok">'+(k==='weak'?'苦手克服ドライブおわり':'フリー走行おわり')+'</b><div class="stars">'+stars(n)+'</div>'+wrep+rep.html+(got?'コイン +'+got:'')
+  R.innerHTML=(fr?'<b class="big res-ok">'+(k==='weak'?'AIコーチとの練習おわり':'フリー走行おわり')+'</b><div class="stars">'+stars(n)+'</div>'+wrep+rep.html+(got?'コイン +'+got:'')
     :'<b class="big '+(ok?'res-ok':'res-ng')+'">'+(ok?'ミッションクリア！':'ミッション失敗')+'</b><div class="stars">'+stars(n)+'</div>なめらか度 '+Math.round(r*100)+'%　最大コンボ '+S.maxCombo+(got?'<br>コイン +'+got:''))+'<div class="row"><button class="go" id="again">もう一度</button><button class="sub" id="back">'+(fr?'ホームへ':'メニューへ')+'</button></div>';
   $('again').onclick=()=>begin(sel);$('back').onclick=()=>{show(false);buildList()};
+  // AIコーチの今日のメニュー（plan.js）：ステップを進めて、次のステップがあればボタンを出す
+  const nx=planDone(k,sel);
+  if(nx){const b=document.createElement('button');b.className='go';b.textContent=nx.label;b.onclick=nx.go;
+    const row=R.querySelector('.row');row.prepend(b);$('again').className='sub'}
   say(fr?'AIコーチ：おつかれさまでした！':ok?'🎉 ミッションクリア！':'もう一度挑戦しましょう。',ok?'good':'bad');
 }
 $('quit').onclick=()=>{S.run=false;show(false);buildList()};
 $('fin').onclick=()=>{if(S.run)finish(true)};
-$('hfree').onclick=()=>begin(MI('free'));$('hweakbtn').onclick=()=>begin(MI('weak'));
+$('hfree').onclick=()=>begin(MI('free'));
 $('vw').onclick=()=>{fpv=!fpv;$('vw').textContent=fpv?'視点：運転席':'視点：後ろ'};
 function setW(v){S.w=v;['wl','twl'].forEach(id=>$(id).setAttribute('aria-pressed',v<0));['wr','twr'].forEach(id=>$(id).setAttribute('aria-pressed',v>0))}
 $('wl').onclick=()=>setW(S.w<0?0:-1);$('wr').onclick=()=>setW(S.w>0?0:1);
