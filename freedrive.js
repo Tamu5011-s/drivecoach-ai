@@ -498,6 +498,14 @@ function drawMini(){
   HP.forEach((p,i)=>i?mx.lineTo(P(p.x),Q(p.z)):mx.moveTo(P(p.x),Q(p.z)));mx.stroke();
   const L=HL.LOT;mx.fillStyle='#6f7b86';mx.fillRect(P(L.x0),Q(L.z0),(L.x1-L.x0)*sc,(L.z1-L.z0)*sc);   // 駐車場
   mx.fillStyle='#fff';mx.font='bold 9px sans-serif';mx.fillText('P',P(L.x0)+1,Q(L.z0)+8);
+  // AIコーチと練習：これから走るルート（青い線）と、ゴール（旗）
+  if(MS[sel].k==='weak'&&S.W&&S.W.route){
+    const W=S.W,pts=[[S.px,S.py]].concat(W.route.slice(rtNext(W)).map(([i,j])=>[FD.G[i],FD.G[j]]));
+    if(vEq(W.route[W.route.length-1],RT_GOAL))pts.push([FD.G[1],RT_END_Z()]);
+    mx.strokeStyle='rgba(80,180,255,.95)';mx.lineWidth=4;mx.lineJoin='round';mx.lineCap='round';mx.beginPath();
+    pts.forEach(([x,z],k)=>k?mx.lineTo(P(x),Q(z)):mx.moveTo(P(x),Q(z)));mx.stroke();
+    mx.fillStyle='#fff';mx.font='bold 11px sans-serif';mx.fillText('🏁',P(FD.G[1])-6,Q(RT_END_Z())+4);
+  }
   SIGS.forEach(s=>{mx.fillStyle='#'+LAMP_ON[light(s.i,s.j,myAxis())].toString(16).padStart(6,'0');mx.fillRect(P(FD.G[s.i])-2,Q(FD.G[s.j])-2,4,4)});
   mx.fillStyle='#ff6b5a';npcs.forEach(n=>{mx.beginPath();mx.arc(P(n.x),Q(n.z),2.5,0,7);mx.fill()});
   const x=P(S.px),y=Q(S.py);

@@ -19,9 +19,11 @@ function say(t,c){const f=$('fb');f.textContent=t;f.className='fb '+(c||'')}
 const isFree=k=>k==='free'||k==='weak';
 const MI=k=>MS.findIndex(m=>m.k===k);
 /* ゲームを出るとき：フリー走行・苦手克服はホームへ、ミッションはミッション一覧へ */
-function show(g){if(g){hideAll();$('game').hidden=false}else if(isFree(MS[sel].k))showHome();else showMenu()}
-function begin(i){
-  sel=i;const m=MS[i];if(mode==='dev'){wheelZero();sideArm()}   // スタート時の持ち方を「まっすぐ」にする
+/* ゲームを出るとき：ホームから始めたもの（フリー走行・AIコーチの今日のメニュー）はホームへ、ミッション一覧から始めたものは一覧へ */
+let fromHome=false;
+function show(g){if(g){hideAll();$('game').hidden=false}else if(fromHome)showHome();else showMenu()}
+function begin(i,home){
+  sel=i;fromHome=!!home||isFree(MS[i].k);const m=MS[i];if(mode==='dev'){wheelZero();sideArm()}   // スタート時の持ち方を「まっすぐ」にする
   S={run:true,v:m.v0,x:0,t:0,good:0,total:0,combo:0,gt:0,maxCombo:0,pa:inp.a,pb:inp.b,jerk:0,scroll:0,curve:0,px:150,py:500,th:0,w:0,off:0};
   const fr=isFree(m.k);
   if(m.k==='weak')weakBegin();
@@ -41,8 +43,8 @@ function finish(ok){
   if(n>best[sel]){best[sel]=n;try{localStorage.setItem('dc_best2',JSON.stringify(best))}catch(e){}}
   const R=$('res');R.hidden=false;
   R.innerHTML=(fr?'<b class="big res-ok">'+(k==='weak'?'AIコーチとの練習おわり':'フリー走行おわり')+'</b><div class="stars">'+stars(n)+'</div>'+wrep+rep.html+(got?'コイン +'+got:'')
-    :'<b class="big '+(ok?'res-ok':'res-ng')+'">'+(ok?'ミッションクリア！':'ミッション失敗')+'</b><div class="stars">'+stars(n)+'</div>なめらか度 '+Math.round(r*100)+'%　最大コンボ '+S.maxCombo+(got?'<br>コイン +'+got:''))+'<div class="row"><button class="go" id="again">もう一度</button><button class="sub" id="back">'+(fr?'ホームへ':'メニューへ')+'</button></div>';
-  $('again').onclick=()=>begin(sel);$('back').onclick=()=>{show(false);buildList()};
+    :'<b class="big '+(ok?'res-ok':'res-ng')+'">'+(ok?'ミッションクリア！':'ミッション失敗')+'</b><div class="stars">'+stars(n)+'</div>なめらか度 '+Math.round(r*100)+'%　最大コンボ '+S.maxCombo+(got?'<br>コイン +'+got:''))+'<div class="row"><button class="go" id="again">もう一度</button><button class="sub" id="back">'+(fromHome?'ホームへ':'メニューへ')+'</button></div>';
+  $('again').onclick=()=>begin(sel,fromHome);$('back').onclick=()=>{show(false);buildList()};
   // AIコーチの今日のメニュー（plan.js）：ステップを進めて、次のステップがあればボタンを出す
   const nx=planDone(k,sel);
   if(nx){const b=document.createElement('button');b.className='go';b.textContent=nx.label;b.onclick=nx.go;

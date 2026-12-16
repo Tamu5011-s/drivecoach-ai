@@ -138,8 +138,8 @@ function trend(w){if(!w||w.p==null)return'';const d=w.p-w.v;return d>.02?'<b cla
 function steps(){
   const k=plan.theme,wi=warmIdx(k),park=prof.fear.includes('park');
   return [
-    {t:'ウォームアップ',d:'ミッション「'+MS[wi].n+'」',go:()=>begin(wi)},
-    {t:'本番',d:'AIコーチと街を走る（'+plan.focus.map(x=>WK[x].n).join('・')+'の課題）',go:()=>begin(MI('weak'))},
+    {t:'ウォームアップ',d:'ミッション「'+MS[wi].n+'」',go:()=>begin(wi,true)},
+    {t:'本番',d:'決まったルートで街を1周（'+plan.focus.map(x=>WK[x].n).join('・')+'をチェック）',go:()=>begin(MI('weak'))},
     park?{t:'駐車',d:'フリー走行で東の山道を登り、頂上の駐車場に止める',go:()=>begin(MI('free'))}
         :{t:'ふり返り',d:'本番の結果で、前回とくらべる',go:()=>begin(MI('weak'))}
   ];

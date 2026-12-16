@@ -58,107 +58,157 @@ function weakFromMission(k,ok,n){
 
 /* ホーム画面の AIコーチのカード（問診・今日のメニュー）は plan.js */
 
-/* ---- 苦手克服ドライブ ---- */
+/* ---- AIコーチと練習（本番）：決まったルートを走って、場所に合った課題で評価する ----
+   ルートは街を1周（約2分半）。信号・「止まれ」・右折・左折・制限速度30km/hの区間・カーブがぜんぶ入っている。
+   ・右折・左折：ルートで曲がる交差点ごとに、ウインカーと減速ができたか
+   ・ペダル操作：赤信号・「止まれ」で、なめらかに止まれたか／止まったところから、なめらかに発進できたか
+   ・スピード調整：直線のまん中あたりで、制限速度の少し下（-8〜+1km/h）を保てたか
+   ・車線キープ：区間ごとに、左の車線のまん中を走れたか
+   ・車間距離：前に車がいた区間で、近づきすぎなかったか
+   ルートから外れても、次の交差点から自動でゴールまでの道を作りなおす。 */
+const RT_NODES=[[1,2],[1,1],[2,1],[2,0],[3,0],[3,1],[3,2],[3,3],[2,3],[1,3]];   // 通る交差点（FD.G の番号）
+const RT_GOAL=[1,3],RT_GOAL_FROM=[1,2];   // 最後は (1,3) を北へ出て、スタートの位置がゴール（(1,2) から来たら Uターンになるので、そのルートは使わない）
+const RT_END_Z=()=>FD.G[2]+FD.SP/2;
+const UNIT_M=6.48;   // 街の長さ → メートル（車の速さ km/h と同じものさし）
+const vSub=(a,b)=>[Math.sign(a[0]-b[0]),Math.sign(a[1]-b[1])];
+const vEq=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+/* 交差点 from（来た向き prev）から、ゴールまでのいちばん短い道（Uターンなし） */
+function rtPath(from,prev){
+  const N=FD.G.length,key=(n,p)=>n+'|'+p,seen=new Set([key(from,prev)]),Q=[[from,prev,[from]]];
+  while(Q.length){
+    const [n,p,path]=Q.shift();
+    if(vEq(n,RT_GOAL)&&!(p&&vEq(p,RT_GOAL_FROM)))return path;
+    DIRS.forEach(([a,b])=>{
+      const m=[n[0]+a,n[1]+b];if(m[0]<0||m[1]<0||m[0]>=N||m[1]>=N||(p&&vEq(m,p)))return;
+      if(seen.has(key(m,n)))return;seen.add(key(m,n));Q.push([m,n,path.concat([m])]);
+    });
+  }
+  return [from];
+}
+/* ルートの k 番目の交差点に「入ってくる向き」「出ていく向き」と、曲がる方向（1=右、-1=左、0=まっすぐ） */
+function rtLeg(W,k){
+  const R=W.route,inD=k===0?W.in0:vSub(R[k],R[k-1]),out=k===R.length-1?[0,-1]:vSub(R[k+1],R[k]);
+  const c=inD[0]*out[1]-inD[1]*out[0];
+  return{inD,out,dir:Math.sign(c),corner:kindOf(R[k][0],R[k][1])==='corner'};
+}
+const rtWord=l=>l.dir===0?'まっすぐ':l.corner?'道なりに'+(l.dir>0?'右':'左')+'へ':(l.dir>0?'右折':'左折');
+/* 案内する次の交差点の番号（今出たばかりの交差点は、行き先が決まる前でも飛ばす） */
+const rtNext=W=>W.k+(W.pend&&W.k<W.route.length&&vEq(W.pend,W.route[W.k])?1:0);
+const myHead=()=>Math.abs(Math.sin(S.th))>Math.abs(Math.cos(S.th))?[Math.sign(Math.sin(S.th)),0]:[0,Math.sign(-Math.cos(S.th))];
+
 function weakBegin(){
   let focus=planFocus()||weakTop(),noData=!WK_KEYS.some(k=>weak[k]);   // 今日のメニューのテーマ（plan.js）を優先
   if(!focus.length)focus=['turn','pedal'];
-  S.W={focus,noData,ti:0,task:null,gap:2.5,res:{},before:{}};
+  S.W={focus,noData,res:{},before:{},route:RT_NODES.map(n=>n.slice()),in0:[0,-1],k:0,off:0,cur:null,good0:0,
+       leg:null,ap:null,st:null,done:false};
   focus.forEach(k=>{S.W.res[k]={ok:0,ng:0};S.W.before[k]=weak[k]?weak[k].v:null});
   S.px=FD.G[1]-FD.LANE;S.py=FD.G[2]+FD.SP/2;
   freeBegin(focus.includes('dist')?14:FD.NPC);       // 車間が苦手なら、まわりの車を多くする
+  legStart();S.W.st={h0:S.F.harsh};                  // 最初の発進もチェック
   const names=focus.map(k=>'「'+WK[k].n+'」').join('と');
-  coachNote(noData?'AIコーチ：今日のテーマは'+names+'。基本から、いっしょに練習しよう！'
-                  :'AIコーチ：今日のテーマは'+names+'。ここを集中して練習しよう！',true);
-  S.F.noteT=4;
+  coachNote('AIコーチ：今日は決まったルートを走ります。地図の青い線にそって、ゴールまで走ろう。テーマは'+names+'！',true);
+  S.F.noteT=5;
 }
-/* 前にある、いちばん近い交差点 */
-function crossAhead(){
-  const fx=Math.sin(S.th),fz=-Math.cos(S.th);let best=null;
-  FD.G.forEach(gx=>FD.G.forEach(gz=>{
-    const rx=gx-S.px,rz=gz-S.py,al=rx*fx+rz*fz,lt=Math.abs(rx*fz-rz*fx);
-    if(al>FD.HALF&&lt<FD.HALF+10&&(!best||al<best.al))best={x:gx,z:gz,al}}));
-  return best;
+function legStart(){const F=S.F;S.W.leg={t:0,d:0,lane:0,mid:0,spd:0,near:0,tail0:F.tail,hits0:F.hits}}
+/* 課題の結果を1つ記録（テーマの項目だけ） */
+function rtRes(k,ok){const r=S.W.res[k];if(!r)return false;r[ok?'ok':'ng']++;return true}
+/* 区間（交差点と交差点のあいだ）が終わったときの評価 */
+function legEnd(){
+  const W=S.W,L=W.leg,F=S.F,say=[];if(!L)return;
+  if(L.t>4&&rtRes('lane',L.lane/L.t>=.8))say.push(L.lane/L.t>=.8?'車線キープ◎':'車線が少しずれました');
+  if(L.mid>3&&rtRes('speed',L.spd/L.mid>=.6))say.push(L.spd/L.mid>=.6?'速度キープ◎':'速度がばらつきました');
+  if(L.near>2){const ok=F.tail===L.tail0&&F.hits===L.hits0;if(rtRes('dist',ok))say.push(ok?'車間距離◎':'前の車に近づきすぎました')}
+  if(say.length&&F.noteT<=.5)coachNote('AIコーチ：この区間は '+say.join('・'),!say.some(t=>!t.includes('◎')));
 }
-/* その交差点で dir（1=右、-1=左）に曲がった先に、道が続いているか */
-function canTurn(c,dir){
-  const th=Math.round(S.th/(Math.PI/2))*(Math.PI/2)+dir*Math.PI/2;
-  const nx=Math.round(Math.sin(th)),nz=Math.round(-Math.cos(th)),e=FD.G[FD.G.length-1];
-  return!((nx>0&&c.x>=e)||(nx<0&&c.x<=-e)||(nz>0&&c.z>=e)||(nz<0&&c.z<=-e));
-}
-/* 次の課題をつくる（苦手な項目を順番に） */
-function newTask(){
-  const W=S.W,k=W.focus[W.ti++%W.focus.length],F=S.F;
-  const t={k,age:0,p:0,acc:0,limit:40,harsh0:F.harsh,hits0:F.hits};
-  if(k==='pedal'){
-    if(S.v<8){t.mode='acc';t.t='なめらかに時速30kmまで加速しよう';t.hint='アクセルはゆっくり、少しずつ踏もう。'}
-    else{t.mode='stop';t.v0=Math.max(S.v,1);t.t='ブレーキをゆっくり踏んで、なめらかに止まろう';t.hint='ブレーキは「じわっ」と。最後は少しゆるめると止まるときにカックンとならないよ。'}
-    t.limit=30;
-  }else if(k==='speed'){t.t='時速30km（±3）を合計6秒キープしよう';t.need=6;t.hint='メーターを見ながら、アクセルを細かく調整しよう。'}
-  else if(k==='lane'){t.t='左車線の中央を合計8秒キープしよう';t.need=8;t.hint='ハンドルは小さく動かそう。まっすぐな道で練習するといいよ。'}
-  else if(k==='dist'){t.t='前の車と車間をあけて、合計12秒走ろう';t.need=12;t.hint='前の車が近づいたら、アクセルを戻して距離をとろう。'}
-  else{t.dir=null;t.t='交差点に向かって走ろう（曲がる方向はAIが指示します）';t.hint='交差点の手前で減速して、ウインカーを出してから曲がろう。'}
-  W.task=t;
-}
-function endTask(ok,msg){
-  const W=S.W,t=W.task;W.res[t.k][ok?'ok':'ng']++;
-  if(msg)coachNote(msg,ok);
-  W.task=null;W.gap=2.5;
+/* 交差点から出た先が決まったとき：ルートどおりか・曲がり方。now=次の交差点に入ってしまったので、今の位置で決める */
+function rtExit(now){
+  const W=S.W,F=S.F,n=W.pend,l=W.k<W.route.length?rtLeg(W,W.k):{dir:0,out:[0,0]},dx=S.px-FD.G[n[0]],dz=S.py-FD.G[n[1]];
+  const h=Math.abs(dx)>Math.abs(dz)?[Math.sign(dx),0]:[0,Math.sign(dz)];   // 交差点のどちら側へ出たか
+  W.pend=null;W.back=false;
+  if(W.k<W.route.length&&vEq(n,W.route[W.k])&&vEq(h,l.out)){
+    if(l.dir!==0)rtRes('turn',F.goodTurns>W.good0);
+    W.k++;
+  }else{
+    if(W.k<W.route.length&&vEq(n,W.route[W.k])&&l.dir!==0)rtRes('turn',false);
+    W.off++;coachNote('AIコーチ：ルートから外れました。次の交差点から、地図の青い線にそってもどろう。',false);
+    W.k=W.route.length;                               // 次の交差点で道を作りなおす
+  }
+  if(!now)legStart();
 }
 function stepW(dt){
-  const F=S.F,W=S.W,pre={turns:F.turns,good:F.goodTurns,tail:F.tail,inX:F.inX};
+  const F=S.F,W=S.W,pre={inX:F.inX,good:F.goodTurns,sr:F.stopRun,sg:F.sigRun};
   const r=stepF(dt);                                  // 車の動き・まわりの車・ふだんのアドバイスはフリー走行と同じ
-  if(!W.task){W.gap-=dt;if(W.gap<=0)newTask()}
-  const t=W.task;
-  if(t){
-    t.age+=dt;
-    const R=roadAt(S.px,S.py,S.th);
-    if(t.k==='pedal'){
-      if(t.mode==='acc'){t.p=S.v/30;if(S.v>=30)endTask(F.harsh===t.harsh0,F.harsh===t.harsh0?'AIコーチ：課題クリア！なめらかな加速です。':'AIコーチ：加速できたけど、ペダルが急でした。次はもっとゆっくり。')}
-      else{t.p=1-S.v/t.v0;if(S.v<=.3)endTask(F.harsh===t.harsh0,F.harsh===t.harsh0?'AIコーチ：課題クリア！なめらかに止まれました。':'AIコーチ：止まれたけど、ブレーキが急でした。')}
-    }else if(t.k==='speed'||t.k==='lane'||t.k==='dist'){
-      const ok=t.k==='speed'?Math.abs(S.v-30)<=3
-              :t.k==='lane'?(S.v>10&&R.lat!==null&&R.lat>-42&&R.lat<-18)
-              :(S.v>15&&F.tail===pre.tail);
-      if(ok)t.acc+=dt;t.p=t.acc/t.need;
-      if(t.k==='dist'&&F.hits>t.hits0)endTask(false,'AIコーチ：ぶつかってしまいました。車間をもっとあけよう。');
-      else if(t.acc>=t.need)endTask(true,'AIコーチ：課題クリア！「'+WK[t.k].n+'」、できています。');
-    }else{   // 右折・左折
-      if(t.dir===null&&!F.inX){
-        const c=crossAhead();
-        if(c&&c.al>130){
-          const ds=[1,-1].filter(d=>canTurn(c,d));
-          if(ds.length){t.dir=ds[Math.floor(Math.random()*ds.length)];t.age=0;
-            t.t='次の交差点を'+(t.dir>0?'右':'左')+'折しよう（'+how('ウインカー：'+(t.dir>0?'E':'Q')+'キー',(t.dir>0?'右':'左')+'ウインカーボタン',(t.dir>0?'右':'左')+'ウインカーボタン')+'）'}
-        }
-      }
-      if(t.dir!==null){
-        const c=crossAhead();t.p=F.inX?.8:c?clamp(1-(c.al-FD.HALF)/FD.SP,0,.7):.7;
-        if(F.turns>pre.turns){
-          const d=Math.sign(wrapA(S.th-F.thIn));
-          if(d!==t.dir)endTask(false,'AIコーチ：逆に曲がりました。次は'+(t.dir>0?'右':'左')+'を意識しよう。');
-          else if(F.goodTurns>pre.good)endTask(true,'AIコーチ：課題クリア！ウインカーも減速もバッチリ。');
-          else endTask(false,null);                   // 何がダメだったかは、フリー走行のアドバイスが伝える
-        }else if(pre.inX&&!F.inX)endTask(false,'AIコーチ：曲がらずに通り過ぎました。次の交差点で挑戦しよう。');
-      }
+  const R=roadAt(S.px,S.py,S.th),cn=crossNext(),ax=myAxis(),L=W.leg;
+  // 交差点に入った：区間の評価。ルートの交差点でなければ、ここからゴールまでの道を作りなおす
+  const node=[gIdx(S.px),gIdx(S.py)];
+  if(F.inX&&!pre.inX&&W.pend&&vEq(node,W.pend))W.back=true;   // 出たはずの交差点にもどってきた（まだ決めない）
+  else if(F.inX&&!pre.inX){
+    if(W.pend)rtExit(true);
+    legEnd();W.leg=null;
+    W.cur=node;W.good0=pre.good;
+    if(W.k>=W.route.length||!vEq(W.cur,W.route[W.k])){
+      const h=myHead(),prev=[W.cur[0]-h[0],W.cur[1]-h[1]];
+      W.route=rtPath(W.cur,prev);W.in0=h;W.k=0;
     }
-    if(W.task&&W.task.age>W.task.limit)endTask(false,'AIコーチ：時間切れ。次の課題に進もう。');
+    if(W.ap){   // 止まるべきところで止まらずに入った
+      if(F.stopRun>pre.sr||F.sigRun>pre.sg)rtRes('pedal',false);
+      W.ap=null;
+    }
   }
-  // 画面の上のゴール表示と、ふだんのアドバイス
-  $('gt').textContent=W.task?'課題（'+WK[W.task.k].n+'）：'+W.task.t:'AIコーチが次の課題を準備中…';
-  if(W.task&&r.good&&F.noteT<=0&&S.v>=1)r.msg='AIコーチ：'+W.task.hint;
-  return r;
+  // 交差点を出た：どの道に出たかは、交差点から少し離れてから決める（曲がりながら境目を行ったり来たりしても、まちがえない）
+  if(pre.inX&&!F.inX&&W.cur&&!W.pend){W.pend=W.cur;W.cur=null}
+  if(W.pend&&!F.inX){const dx=S.px-FD.G[W.pend[0]],dz=S.py-FD.G[W.pend[1]];if(Math.max(Math.abs(dx),Math.abs(dz))>FD.HALF+45)rtExit(false)}
+  // 区間のあいだ：車線・速度・車間を見ておく
+  if(W.leg&&!R.inX){
+    const sp=Math.abs(S.v)*1.8*dt;W.leg.d+=sp;
+    if(S.v>3){W.leg.t+=dt;if(R.lat!==null&&R.lat>-42&&R.lat<-18)W.leg.lane+=dt}
+    const fx=Math.sin(S.th),fz=-Math.cos(S.th);
+    const lead=npcs.some(n=>{const rx=n.x-S.px,rz=n.z-S.py,al=rx*fx+rz*fz,lt=Math.abs(rx*fz-rz*fx);return al>0&&al<150&&lt<24&&Math.cos(n.th-S.th)>.7});
+    if(lead&&S.v>5)W.leg.near+=dt;
+    if(!lead&&!R.hill&&!R.lot&&W.leg.d>40&&cn&&cn.al>FD.HALF+120){W.leg.mid+=dt;if(S.v>=F.lim-8&&S.v<=F.lim+1)W.leg.spd+=dt}
+  }
+  // 止まるところ（赤・黄信号、「止まれ」）に近づいた：なめらかに止まれるか
+  if(cn&&!R.inX&&cn.al<FD.HALF+180){
+    const k=kindOf(cn.i,cn.j),L2=k==='sig'?light(cn.i,cn.j,ax):'';
+    const must=(k==='T'&&stopAxis(cn.i,cn.j)===ax)||L2==='r'||L2==='y';
+    const key=cn.i+','+cn.j;
+    if(must&&!W.ap&&W.apDone!==key)W.ap={h0:F.harsh,key};
+    if(W.ap&&S.v<.5&&cn.al<FD.HALF+70){rtRes('pedal',F.harsh===W.ap.h0);W.apDone=W.ap.key;W.ap=null;W.st={h0:F.harsh}}
+  }else if(W.ap&&!R.inX&&cn&&cn.al>=FD.HALF+180)W.ap=null;
+  if(R.inX)W.apDone=null;
+  // 止まったところからの発進
+  if(W.st&&S.v>=20){rtRes('pedal',F.harsh===W.st.h0);W.st=null}
+  if(!W.st&&S.v<.3&&S.gear==='D'&&!R.inX)W.st={h0:F.harsh};
+  // ゴール：最後の交差点を出て、スタートの位置まで来た
+  let done=null;
+  if(W.k>=W.route.length&&vEq(W.route[W.route.length-1],RT_GOAL)&&!R.inX&&Math.abs(S.px-(FD.G[1]-FD.LANE))<70&&S.py<=RT_END_Z()&&S.py>FD.G[2]){
+    legEnd();W.done=true;coachNote('AIコーチ：ゴール！ルートを走りきりました。',true);done=true;
+  }
+  // 画面の上：道案内と、今日のテーマ
+  let nav;
+  const nk=rtNext(W);
+  if(nk<W.route.length){
+    const l=rtLeg(W,nk),t=W.route[nk],d=cn&&cn.i===t[0]&&cn.j===t[1]?Math.max(0,cn.al-FD.HALF):null;
+    nav='🧭 次の交差点を'+rtWord(l)+(d!==null?'（あと'+Math.round(d/UNIT_M)+'m）':'');
+    if(l.dir!==0&&!l.corner&&d!==null&&d<170&&r.good&&F.noteT<=0&&!R.inX)r.msg='▶ この先を'+rtWord(l)+'。ウインカーを出して、20km/h以下に減速しよう。';
+  }else nav='🏁 ゴールまで あと'+Math.max(0,Math.round((S.py-RT_END_Z())/UNIT_M))+'m';
+  const hint=W.focus.includes('speed')?'　速度 '+(F.lim-8)+'〜'+F.lim+'km/h':'';
+  $('gt').textContent=nav+hint;
+  return{good:r.good,msg:r.msg,done};
 }
-function weakProg(){return S.W&&S.W.task?clamp(S.W.task.p,0,1):0}
+/* 進み具合（ルートの交差点をいくつ通ったか） */
+function weakProg(){const W=S.W;if(!W)return 0;return W.done?1:clamp(W.k/(W.route.length+1),0,1)}
 
 /* 終わったときの結果。課題の結果で苦手度を更新して、前後を見せる */
 function weakReport(){
-  const W=S.W;let h='<div class="rep"><b>AIコーチの結果</b><span class="note">今日のテーマ：'+W.focus.map(k=>WK[k].n).join('・')+'</span><ul>';
+  const W=S.W;let h='<div class="rep"><b>AIコーチの結果</b><span class="note">今日のテーマ：'+W.focus.map(k=>WK[k].n).join('・')+'</span>'
+    +'<span class="note">ルート：'+(W.done?'ゴールまで走りきりました ✓':'途中で終了しました')+(W.off?'（ルートから外れた回数 '+W.off+'回）':'')+'</span><ul>';
   W.focus.forEach(k=>{
     const r=W.res[k],n=r.ok+r.ng;
     if(n)weakAdd(k,r.ng/n,r.ng?'AIコーチの課題で、うまくいかなかったのが'+r.ng+'回':'');
     const b=W.before[k],a=weak[k]?weak[k].v:null;
-    h+='<li>'+WK[k].n+'：課題クリア '+r.ok+' / '+n+'回'
-      +(n&&a!==null?'<br><small>苦手度 '+(b===null?'はじめて':pct(b))+' → '+pct(a)+(b!==null&&a<b?'　よくなりました！':'')+'</small>':'<br><small>課題が終わる前に終了しました</small>')+'</li>';
+    h+='<li>'+WK[k].n+'：できた '+r.ok+' / '+n+'回'
+      +(n&&a!==null?'<br><small>苦手度 '+(b===null?'はじめて':pct(b))+' → '+pct(a)+(b!==null&&a<b?'　よくなりました！':'')+'</small>':'<br><small>このルートでは、チェックする場面がありませんでした</small>')+'</li>';
   });
   weakFromDrive(W.focus);                             // テーマ以外の項目は、ふだんの運転から記録
   return h+'</ul></div>';

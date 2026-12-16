@@ -1,8 +1,10 @@
 /* スマホ用の操作部品：左のブレーキペダル・右のアクセルペダル・ウインカーボタン・画面のハンドル。
-   ペダルは親指で押す。押しただけだとアクセルは40km/hまで・ブレーキはゆるやか。押したまま上に滑らせるほど強くなる（離すと0に戻る）。
+   ペダルは親指で押す。押しただけだとアクセルは30km/hまで・ブレーキはゆるやか。押したまま上に滑らせるほど強くなる（離すと0に戻る）。
+   アクセルには 40・50・60 の目盛りがあり、つまみの上の辺を目盛りに合わせると、その速さで落ち着く。
    ペダルの重さ（どれだけ滑らせるといっぱいになるか）を変えたいときは PEDAL_TRAVEL。 */
 const PEDAL_TRAVEL=90;   // 押したところから、この長さ（px）だけ上に滑らせると、いっぱいに踏んだことになる
-// 押しただけのときの踏み具合は input.js の PEDAL_A0（アクセル：40km/hまで）・PEDAL_B0（ブレーキ：ゆるやかに減速）
+const PEDAL_LABEL=18;   // ペダルの上にある名前の高さ。つまみ（と60の目盛り）はその下まで
+// 押しただけのときの踏み具合は input.js の PEDAL_A0（アクセル：30km/hまで）・PEDAL_B0（ブレーキ：ゆるやかに減速）
 
 /* ---- ペダル ---- */
 /* ゲーム画面の中での縦の位置（画面を90°回して表示しているときは、指の横の動きが「上下」になる） */
@@ -21,10 +23,17 @@ function pedal(el,key,start){
   const up=e=>{if(e.pointerId!==id)return;id=null;el.classList.remove('on');set(0)};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
   const knob=el.querySelector('.knob');
-  return()=>{   // 塗りと、つまみの位置（踏むほど上へ）
-    fill.style.height=Math.round(inp[key]*100)+'%';
+  // アクセルの目盛り（40・50・60km/h）：つまみの上の辺がその線に来たとき、その速さになる
+  const ticks=key==='a'?[40,50,60].map(v=>{const t=document.createElement('b');t.className='tick';t.dataset.v=v;t.setAttribute('aria-hidden','true');el.appendChild(t);return{t,u:(v-ACC_V0)/(ACC_V1-ACC_V0)}}):[];
+  let H0=-1;
+  return()=>{   // つまみの位置（踏むほど上へ）と、つまみの上までの塗り
+    const H=el.clientHeight,kh=knob.offsetHeight,span=Math.max(0,H-kh-12-PEDAL_LABEL);   // 上の名前（アクセル・ブレーキ）の下までにする
     const u=clamp((inp[key]-start)/(1-start),0,1);   // 押しただけでは動かず、上に滑らせた分だけ上がる
-    knob.style.bottom=Math.round(6+u*Math.max(0,el.clientHeight-knob.offsetHeight-12))+'px';
+    const b=Math.round(6+u*span);
+    knob.style.bottom=b+'px';
+    fill.style.height=inp[key]>0?(b+kh)+'px':'0';      // ゲージは、つまみのいちばん上まで
+    if(H!==H0){H0=H;ticks.forEach(o=>o.t.style.bottom=Math.round(6+o.u*span+kh)+'px')}   // 画面の大きさが変わったときだけ置きなおす
+    ticks.forEach(o=>o.t.classList.toggle('hit',inp[key]>0&&Math.abs(b-(6+o.u*span))<4));
   };
 }
 const drawPa=pedal($('pa'),'a',PEDAL_A0),drawPb=pedal($('pb'),'b',PEDAL_B0);
