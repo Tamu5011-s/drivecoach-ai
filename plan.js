@@ -164,4 +164,7 @@ document.querySelectorAll('.hmode [data-mode]').forEach(b=>b.addEventListener('c
 document.querySelector('.hc-ico').innerHTML=ICON_WHEEL;
 
 /* ---- 初めて開いたとき：まず問診、そのあと（スマホなら）操作を選ぶ画面（input.js の introOpen） ---- */
-if(!prof)quizOpen(introOpen);else introOpen();
+/* 完成するまでは、開くたびに問診と操作を選ぶ画面を出す（前の答えは選んだ状態で出る）。
+   公開して落ち着いたら false にすると、初めてのときだけになる。 */
+const ALWAYS_ASK=true;
+if(!prof||ALWAYS_ASK)quizOpen(introOpen);else introOpen();

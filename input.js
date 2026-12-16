@@ -119,7 +119,12 @@ if(TOUCH){
     // iPhone は許可を聞くのにボタンを押す必要があるので、最初にどこかを押したときに開始する（見た目は先にハンドルにしておく）
     if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
       document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode==='dev'));setSN(SN_DEV);
-      addEventListener('click',e=>{if(mode!=='dev'&&!e.target.closest('[data-mode]'))setMode('dev')},{once:true,capture:true});
+      const go=e=>{
+        if(e.target.closest('#qz,#intro'))return;          // 問診・操作を選ぶ画面のボタンでは始めない（そちらで選び直す）
+        removeEventListener('click',go,true);
+        if(mode!=='dev'&&!e.target.closest('[data-mode]'))setMode('dev');
+      };
+      addEventListener('click',go,true);
     }else setMode('dev');
   }
 }
@@ -129,10 +134,10 @@ if(TOUCH){
 function introOpen(){
   if(!TOUCH)return;
   let saved=null;try{saved=localStorage.getItem('dc_mode')}catch(e){}
-  if(saved)return;
+  if(saved&&!ALWAYS_ASK)return;                      // ALWAYS_ASK（plan.js）のあいだは毎回出す
   const box=$('intro');box.hidden=false;
   box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{box.hidden=true;pickMode(b.dataset.pick)});
-  box.querySelector('[data-pick=dev]').focus();
+  box.querySelector('[data-pick='+(saved||'dev')+']').focus();
 }
 
 /* スマホで画面を拡大（ピンチ・ダブルタップ）できないようにする。
