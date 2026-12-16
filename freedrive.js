@@ -507,7 +507,7 @@ function drawMini(){
     if(vEq(W.route[W.route.length-1],RT_GOAL))pts.push([FD.G[1],RT_END_Z()]);
     mx.strokeStyle='rgba(109,255,155,.95)';mx.lineWidth=W>200?6:4;mx.lineJoin='round';mx.lineCap='round';mx.beginPath();
     pts.forEach(([x,z],k)=>k?mx.lineTo(P(x),Q(z)):mx.moveTo(P(x),Q(z)));mx.stroke();
-    mx.fillStyle='#fff';mx.font='bold 11px sans-serif';mx.fillText('🏁',P(FD.G[1])-6,Q(RT_END_Z())+4);
+    mx.fillStyle='#fff';mx.font='bold 11px sans-serif';mx.fillText(W.goal==='park'?'🅿️':'🏁',P(FD.G[1])-6,Q(RT_END_Z())+4);
   }
   SIGS.forEach(s=>{mx.fillStyle='#'+LAMP_ON[light(s.i,s.j,myAxis())].toString(16).padStart(6,'0');mx.fillRect(P(FD.G[s.i])-2,Q(FD.G[s.j])-2,4,4)});
   mx.fillStyle='#ff6b5a';npcs.forEach(n=>{mx.beginPath();mx.arc(P(n.x),Q(n.z),2.5,0,7);mx.fill()});

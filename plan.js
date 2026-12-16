@@ -139,7 +139,7 @@ function steps(){
   const k=plan.theme,wi=warmIdx(k),park=prof.fear.includes('park');
   return [
     {t:'ウォームアップ',d:'ミッション「'+MS[wi].n+'」',go:()=>begin(wi,true)},
-    {t:'本番',d:'決まったルートで街を1周（'+plan.focus.map(x=>WK[x].n).join('・')+'をチェック）',go:()=>begin(MI('weak'))},
+    {t:'本番',d:'AIが選んだルートを走って、'+(rtGoalKind(plan.focus)==='park'?'最後は緑の四角に駐車':'ゴールの線を通過')+'（'+plan.focus.map(x=>WK[x].n).join('・')+'をチェック）',go:()=>begin(MI('weak'))},
     park?{t:'駐車',d:'フリー走行で東の山道を登り、頂上の駐車場に止める',go:()=>begin(MI('free'))}
         :{t:'ふり返り',d:'本番の結果で、前回とくらべる',go:()=>begin(MI('weak'))}
   ];
@@ -148,7 +148,7 @@ function steps(){
 function planDone(k,i){
   if(!prof||!plan)return null;
   const st=steps(),wi=warmIdx(plan.theme);
-  if(k==='weak'){plan.done[1]=true;if(!prof.fear.includes('park'))plan.done[2]=true}
+  if(k==='weak'){plan.done[1]=true;if(!prof.fear.includes('park')||(S.W&&S.W.goal==='park'&&S.W.done))plan.done[2]=true}   // 本番の最後に駐車できたら、駐車のステップもできたことにする
   else if(k==='free'&&prof.fear.includes('park')&&S.F&&S.F.parks)plan.done[2]=true;
   else if(i===wi)plan.done[0]=true;
   else return null;
