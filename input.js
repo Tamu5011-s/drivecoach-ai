@@ -115,17 +115,24 @@ if(TOUCH){
   const hm=document.querySelector('.hmode'),dv=hm.querySelector('[data-mode=dev]');
   hm.insertBefore(dv,hm.querySelector('[data-mode=sim]'));   // ホームの「操作」もハンドルを先に
   let saved=null;try{saved=localStorage.getItem('dc_mode')}catch(e){}
-  if(!saved){
-    const box=$('intro');box.hidden=false;
-    box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{box.hidden=true;pickMode(b.dataset.pick)});
-    box.querySelector('[data-pick=dev]').focus();
-  }else if(saved==='dev'){
+  if(saved==='dev'){
     // iPhone は許可を聞くのにボタンを押す必要があるので、最初にどこかを押したときに開始する（見た目は先にハンドルにしておく）
     if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
       document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode==='dev'));setSN(SN_DEV);
       addEventListener('click',e=>{if(mode!=='dev'&&!e.target.closest('[data-mode]'))setMode('dev')},{once:true,capture:true});
     }else setMode('dev');
   }
+}
+
+/* 操作を選ぶ画面を出す（スマホで、まだ選んでいないときだけ）。
+   初めて開いたときは、AIコーチの問診のあとに出す（plan.js が呼ぶ） */
+function introOpen(){
+  if(!TOUCH)return;
+  let saved=null;try{saved=localStorage.getItem('dc_mode')}catch(e){}
+  if(saved)return;
+  const box=$('intro');box.hidden=false;
+  box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{box.hidden=true;pickMode(b.dataset.pick)});
+  box.querySelector('[data-pick=dev]').focus();
 }
 
 /* スマホで画面を拡大（ピンチ・ダブルタップ）できないようにする。

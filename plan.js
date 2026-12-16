@@ -14,16 +14,19 @@ const FEAR={   // 怖い場面 → 練習できる項目（coach.js の WK）。
   park:'駐車'
 };
 const QS=[
-  {k:'lic',q:'免許を取ってから、どれくらい？',a:['まだ持っていない（教習中）','1年未満','1〜3年','3年以上']},
-  {k:'last',q:'最後に車を運転したのは？',a:['1か月以内','1年以内','1年以上前','免許を取ってから、ほとんど運転していない']},
+  {k:'lic',q:'免許を取ってから、どれくらい？',a:['運転したことがない（免許もまだ）','まだ持っていない（教習中）','1年未満','1〜3年','3年以上']},
+  {k:'last',q:'最後に車を運転したのは？',skip:a=>a.lic===0,a:['1か月以内','1年以内','1年以上前','免許を取ってから、ほとんど運転していない']},
   {k:'fear',q:'運転で、怖い・不安な場面は？',sub:'いくつ選んでもOK',multi:true},
   {k:'anx',q:'運転することへの不安は、どれくらい？',a:['😣 とても不安','😟 不安','😐 少し不安','🙂 あまり不安はない','😄 平気']}
 ];
 let prof=null;
-try{const o=JSON.parse(localStorage.getItem('dc_prof')||'null');if(o&&Array.isArray(o.fear))prof=o}catch(e){}
-const longGap=()=>prof&&(prof.lic===0||prof.last>=2);   // 教習中、または1年以上運転していない
+try{const o=JSON.parse(localStorage.getItem('dc_prof')||'null');
+  if(o&&Array.isArray(o.fear)){if(!o.v&&o.lic!=null){o.lic++;o.v=2}prof=o}}catch(e){}   // 1問目に「運転したことがない」を足す前の答えは、番号を1つずらす
+const never=()=>prof&&prof.lic===0;                                 // 運転したことがない
+const longGap=()=>prof&&(prof.lic<=1||prof.last>=2);               // 運転したことがない・教習中、または1年以上運転していない
+const gapWord=()=>never()?'はじめての運転':prof.lic===1?'教習中':'久しぶりの運転';
 
-function quizOpen(){
+function quizOpen(done){
   const box=$('qz'),ans=prof?{lic:prof.lic,last:prof.last,fear:prof.fear.slice(),anx:prof.anx}:{fear:[]};
   let i=0;
   function draw(){
@@ -44,17 +47,17 @@ function quizOpen(){
       else{ans[Q.k]=+b.dataset.v;next()}
     });
     const nx=box.querySelector('.qnext');if(nx)nx.onclick=next;
-    box.querySelector('.qback').onclick=()=>{if(i){i--;draw()}else close()};
+    box.querySelector('.qback').onclick=()=>{if(i){i--;if(QS[i].skip&&QS[i].skip(ans))i--;draw()}else close()};
     const f=box.querySelector('[aria-pressed=true]')||box.querySelector('.qo');if(f)f.focus();
   }
   function next(){
-    if(i<QS.length-1){i++;draw();return}
-    prof={lic:ans.lic,last:ans.last,fear:ans.fear,anx:ans.anx,at:Date.now()};
+    if(i<QS.length-1){i++;if(QS[i].skip&&QS[i].skip(ans)){ans[QS[i].k]=3;i++}draw();return}   // 運転したことがない人には「最後に運転したのは？」を聞かない
+    prof={v:2,lic:ans.lic,last:ans.last,fear:ans.fear,anx:ans.anx,at:Date.now()};
     try{localStorage.setItem('dc_prof',JSON.stringify(prof))}catch(e){}
     plan=null;try{localStorage.removeItem('dc_plan')}catch(e){}   // 答えが変わったので、メニューを組み直す
     close();
   }
-  function close(){box.hidden=true;weakHome()}
+  function close(){box.hidden=true;weakHome();if(done)done()}
   box.hidden=false;draw();
 }
 
@@ -92,11 +95,11 @@ function warmIdx(k){
 function reason(k){
   const n='「'+WK[k].n+'」',w=weak[k],f=prof.fear.includes(k),dHi=w&&w.v>=WEAK_LINE;
   const ev=w&&w.d?'この前の運転で、'+w.d+'ありました。':w?'データでの苦手度は'+pct(w.v)+'です。':'';
-  if(f&&!w)return (longGap()?'久しぶりの運転ですね。':'')+n+'が不安とのことなので、まずはここから。基本の練習で、ゆっくり感覚をつかもう。';
+  if(f&&!w)return (longGap()?gapWord()+'ですね。':'')+n+'が不安とのことなので、まずはここから。基本の練習で、ゆっくり感覚をつかもう。';
   if(f&&dHi)return '不安に感じていて、データでも苦手が出ています。'+ev+'今日はここを集中して練習しよう。';
   if(f)return n+'は不安とのことですが、データではよくできています（苦手度'+pct(w.v)+'）。自信を持って大丈夫。今日は確かめながら慣れていこう。';
   if(dHi)return '不安は少ないようですが、'+ev+'自分では気づきにくい苦手なので、今日はここを練習しよう。';
-  return longGap()?'久しぶりの運転なので、まずは'+n+'の基本から始めよう。':'まずは基本の'+n+'から始めよう。';
+  return longGap()?gapWord()+'なので、まずは'+n+'の基本から始めよう。':'まずは基本の'+n+'から始めよう。';
 }
 /* 「不安」と「データ」のずれ（AIコーチが気づいたこと） */
 function insights(theme){
@@ -159,3 +162,6 @@ function weakHome(){
 function modeLabel(){const b=document.querySelector('.hmode [aria-pressed=true]');if(b&&$('hmodecur'))$('hmodecur').textContent=b.textContent}
 document.querySelectorAll('.hmode [data-mode]').forEach(b=>b.addEventListener('click',()=>setTimeout(modeLabel,0)));
 document.querySelector('.hc-ico').innerHTML=ICON_WHEEL;
+
+/* ---- 初めて開いたとき：まず問診、そのあと（スマホなら）操作を選ぶ画面（input.js の introOpen） ---- */
+if(!prof)quizOpen(introOpen);else introOpen();
