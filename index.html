@@ -7,9 +7,31 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DriveCoach">
 <title>DriveCoach AI 3D</title>
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
+<!-- スマホで初めて開いたときだけ出る：操作方法を選ぶ画面（input.js の「最初の画面」） -->
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-h" hidden>
+<div class="icard">
+<h1 id="intro-h">スマホが<br>ハンドルになる！</h1>
+<svg class="iart" viewBox="0 0 220 130" aria-hidden="true">
+<path class="arr" d="M38 40A80 80 0 0 1 72 14M182 40A80 80 0 0 0 148 14"/>
+<path class="arr" d="M64 8l9 6-5 10M156 8l-9 6 5 10"/>
+<g transform="rotate(-12 110 72)">
+<rect class="ph" x="40" y="38" width="140" height="70" rx="12"/>
+<rect class="scr" x="52" y="46" width="116" height="54" rx="4"/>
+<path class="road" d="M98 100L106 58h8L122 100z"/>
+<rect class="car" x="104" y="80" width="12" height="16" rx="3"/>
+<ellipse class="hand" cx="44" cy="73" rx="14" ry="22"/>
+<ellipse class="hand" cx="176" cy="73" rx="14" ry="22"/>
+</g>
+</svg>
+<p class="ilead">スマホを<b>横向き</b>にして両手で持ち、<br><b>ハンドルのように回す</b>と曲がります。<br>ペダルは親指で押します。</p>
+<button class="go ibig" data-pick="dev">📱 ハンドルで遊ぶ<small>おすすめ</small></button>
+<button class="sub ismall" data-pick="sim">👆 指で操作する</button>
+<p class="note">iPhone で「動作と方向へのアクセス」をたずねられたら「許可」を押してください。<br>操作はあとからホームの「操作」でいつでも変えられます。</p>
+</div>
+</div>
 <div id="home">
 <div class="logo"><h1>DriveCoach AI</h1><p>3Dで、なめらかな運転を練習しよう</p></div>
 <canvas id="hv" width="480" height="267" aria-label="乗車中の車"></canvas>
@@ -74,15 +96,15 @@
      増やさないと、前に開いた人のブラウザに古いファイルが残って、新旧が混ざることがあります。 -->
 <button id="unzoom" hidden>🔍 拡大をもとに戻す</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="missions.js?v=20"></script>
-<script src="input.js?v=20"></script>
-<script src="touch.js?v=20"></script>
-<script src="cars.js?v=20"></script>
-<script src="render3d.js?v=20"></script>
-<script src="garage.js?v=20"></script>
-<script src="freedrive.js?v=20"></script>
-<script src="hill.js?v=20"></script>
-<script src="coach.js?v=20"></script>
-<script src="main.js?v=20"></script>
+<script src="missions.js?v=21"></script>
+<script src="input.js?v=21"></script>
+<script src="touch.js?v=21"></script>
+<script src="cars.js?v=21"></script>
+<script src="render3d.js?v=21"></script>
+<script src="garage.js?v=21"></script>
+<script src="freedrive.js?v=21"></script>
+<script src="hill.js?v=21"></script>
+<script src="coach.js?v=21"></script>
+<script src="main.js?v=21"></script>
 </body>
 </html>

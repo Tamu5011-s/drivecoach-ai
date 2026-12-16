@@ -103,7 +103,30 @@ function setMode(m,msg){
     }else attach();
   }else setSN(msg||SN0);
 }
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+/* 選んだ操作方法はその端末に覚えておく（dc_mode）。次に開いたときもその操作ではじまる */
+function pickMode(m){try{localStorage.setItem('dc_mode',m)}catch(e){}setMode(m)}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>pickMode(b.dataset.mode));
+
+/* ---- 最初の画面（スマホのときだけ） ----
+   このゲームは「スマホをハンドルにする」のがメイン。初めて開いたときに、操作方法を選んでもらう。
+   iPhone はボタンを押したときにしかセンサーの許可を聞けないので、ここでボタンを押してもらうのがちょうどいい。
+   2回目からは出さずに、前に選んだ操作ではじめる。 */
+if(TOUCH){
+  const hm=document.querySelector('.hmode'),dv=hm.querySelector('[data-mode=dev]');
+  hm.insertBefore(dv,hm.querySelector('[data-mode=sim]'));   // ホームの「操作」もハンドルを先に
+  let saved=null;try{saved=localStorage.getItem('dc_mode')}catch(e){}
+  if(!saved){
+    const box=$('intro');box.hidden=false;
+    box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{box.hidden=true;pickMode(b.dataset.pick)});
+    box.querySelector('[data-pick=dev]').focus();
+  }else if(saved==='dev'){
+    // iPhone は許可を聞くのにボタンを押す必要があるので、最初にどこかを押したときに開始する（見た目は先にハンドルにしておく）
+    if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
+      document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode==='dev'));setSN(SN_DEV);
+      addEventListener('click',e=>{if(mode!=='dev'&&!e.target.closest('[data-mode]'))setMode('dev')},{once:true,capture:true});
+    }else setMode('dev');
+  }
+}
 
 /* スマホで画面を拡大（ピンチ・ダブルタップ）できないようにする。
    拡大したまま戻せなくなって、ペダルやハンドルにさわれなくなるのを防ぐため。
