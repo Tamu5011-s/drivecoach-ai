@@ -358,26 +358,48 @@ function gaugeHTML(x){
 function driverType(E){
   const s={};E.g.forEach(x=>s[x.k]=x.s===null?75:x.s);
   const all=E.g.filter(x=>x.s!==null).map(x=>x.s),low=Math.min(...all);
-  const T=(i,n,d)=>({i,n,d});
-  if(low>=80)return T('🏆','安全運転マイスター','どのジャンルも高得点。教習所の先生もうなる、お手本の運転です。');
-  if(E.over>.12&&(s.rules<60||s.pedal<60||s.safe<60))return T('🔥','平地の暴徒','街を自分のサーキットだと思っていませんか？スピードを落とすだけで、ほかの点数もぐんと上がります。');
-  if(E.slow>.5&&s.speed<70&&s.rules>=70&&s.safe>=70)return T('🐢','慎重すぎるカメさん','安全第一はすばらしい！でも、ゆっくりすぎると後ろの車がこまります。もう少しだけ自信を持って。');
-  if(low>=65)return T('⚖️','バランス型ドライバー','大きな弱点はなし。あとはいちばん低いジャンルをみがけば、マイスターも目の前です。');
+  const T=(k,i,n,d)=>({k,i,n,d});   // k：タイプの名前（AIのコメント用。ai-worker の TYPES と同じ）
+  if(low>=80)return T('meister','🏆','安全運転マイスター','どのジャンルも高得点。教習所の先生もうなる、お手本の運転です。');
+  if(E.over>.12&&(s.rules<60||s.pedal<60||s.safe<60))return T('boso','🔥','平地の暴徒','街を自分のサーキットだと思っていませんか？スピードを落とすだけで、ほかの点数もぐんと上がります。');
+  if(E.slow>.5&&s.speed<70&&s.rules>=70&&s.safe>=70)return T('kame','🐢','慎重すぎるカメさん','安全第一はすばらしい！でも、ゆっくりすぎると後ろの車がこまります。もう少しだけ自信を持って。');
+  if(low>=65)return T('balance','⚖️','バランス型ドライバー','大きな弱点はなし。あとはいちばん低いジャンルをみがけば、マイスターも目の前です。');
   const k=E.g.filter(x=>x.s!==null).sort((a,b)=>a.s-b.s)[0].k;
   return {
-    handle:T('🐍','くねくね蛇行ドライバー','ハンドルを大きく動かしすぎかも。小さく、少しずつ動かすのがコツです。'),
-    speed:E.over>=E.slow?T('💨','スピード狂の卵','気づくとスピードが出ているタイプ。ときどき速度の数字を見るクセをつけよう。')
-                        :T('🐢','のんびりカメさん','ゆったり走るのは悪くないけど、制限速度の少し下までは出してOK。'),
-    pedal:T('🐴','じゃじゃ馬ペダル使い','ペダルの押し方が急で、車がガクッとなりがち。「じわっと」を意識しよう。'),
-    turn:T('🌀','ウインカー忘れの風来坊','曲がるときの合図がたりないかも。曲がる前は「減速 → ウインカー」をセットで。'),
-    rules:T('🚥','信号ブレイカー','信号や「止まれ」を見落としがち。交差点が近づいたら、まず信号と標識を見よう。'),
-    safe:T('🧲','車間ギリギリのせっかちさん','前の車にくっつきがち。車2〜3台分あけると、あわてずに止まれます。')
+    handle:T('snake','🐍','くねくね蛇行ドライバー','ハンドルを大きく動かしすぎかも。小さく、少しずつ動かすのがコツです。'),
+    speed:E.over>=E.slow?T('speedy','💨','スピード狂の卵','気づくとスピードが出ているタイプ。ときどき速度の数字を見るクセをつけよう。')
+                        :T('nonbiri','🐢','のんびりカメさん','ゆったり走るのは悪くないけど、制限速度の少し下までは出してOK。'),
+    pedal:T('jajauma','🐴','じゃじゃ馬ペダル使い','ペダルの押し方が急で、車がガクッとなりがち。「じわっと」を意識しよう。'),
+    turn:T('winker','🌀','ウインカー忘れの風来坊','曲がるときの合図がたりないかも。曲がる前は「減速 → ウインカー」をセットで。'),
+    rules:T('signal','🚥','信号ブレイカー','信号や「止まれ」を見落としがち。交差点が近づいたら、まず信号と標識を見よう。'),
+    safe:T('sekkachi','🧲','車間ギリギリのせっかちさん','前の車にくっつきがち。車2〜3台分あけると、あわてずに止まれます。')
   }[k];
 }
-/* 終わったときの結果。運転タイプ → ジャンルごとのゲージ → 今日のテーマの結果（苦手度の前後） */
+/* ---- AIのコメント（ここだけ本物のAI＝Claude が書く） ----
+   結果の点数と回数を、中継サーバー（ai-worker フォルダ。Cloudflare Worker）に送り、Claude が書いたコメントを受け取って出す。
+   APIキーは中継サーバーにだけあって、このゲームには入っていない。送るのは点数と回数だけ（名前などは送らない）。
+   AI_URL が空のとき・つながらないときは、AIのコメントの欄を出さない（ほかの結果はいつもどおり出る）。
+   中継サーバーを作ったら、そのURL（https://〜.workers.dev）をここに書く。 */
+const AI_URL='';
+const AI_WAIT=15000;   // これ以上待っても返ってこなければ、あきらめる（ミリ秒）
+function aiComment(){
+  const box=$('aic'),W=S.W;if(!box||!W||!W.ai)return;
+  const {E,ty}=W.ai,F=S.F,g={};E.g.forEach(x=>g[x.k]=x.s);
+  const body={ty:ty.k,g,focus:W.focus,done:!!W.done,sec:Math.round(S.total),
+    c:{harsh:F.harsh,sigRun:F.sigRun||0,stopRun:F.stopRun||0,hits:F.hits,noSig:F.noSig,fastTurn:F.fastTurn,turns:F.turns,
+       overSec:Math.round(F.spd),wrongSec:Math.round(F.wrong),tailSec:Math.round(F.tail)}};
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),AI_WAIT);
+  const fail=()=>{box.hidden=true};   // うまくいかなければ、欄ごと消す
+  fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:ac.signal})
+    .then(r=>r.ok?r.json():null)
+    .then(j=>{const t=box.querySelector('.aic-t');if(j&&typeof j.comment==='string'&&j.comment&&t)t.textContent=j.comment;else fail()})
+    .catch(fail).finally(()=>clearTimeout(tm));
+}
+/* 終わったときの結果。運転タイプ → AIのコメント → ジャンルごとのゲージ → 今日のテーマの結果（苦手度の前後） */
 function weakReport(){
   const W=S.W,E=coachEval(),ty=driverType(E);
+  W.ai={E,ty};   // AIのコメント（aiComment）に渡す
   let h='<div class="rep crep"><div class="ty"><small>あなたの運転タイプは…</small><span class="ty-i" aria-hidden="true">'+ty.i+'</span><b class="ty-n">'+ty.n+'</b><p>'+ty.d+'</p></div>'
+    +(AI_URL?'<div class="aic" id="aic" aria-live="polite"><b>🤖 AIコーチのコメント</b><p class="aic-t">コメントを書いています<span class="qdot3"><i>.</i><i>.</i><i>.</i></span></p></div>':'')
     +'<h3>ジャンルごとの評価</h3>'+E.g.map(gaugeHTML).join('')
     +'<h3>今日のテーマ：'+W.focus.map(k=>WK[k].n).join('・')+'</h3><ul>';
   W.focus.forEach(k=>{

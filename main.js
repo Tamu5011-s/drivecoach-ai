@@ -47,6 +47,7 @@ function finish(ok){
   R.innerHTML=(k==='weak'?'<b class="big res-ok">AIコーチとの練習おわり</b>'+wrep+(got?'<p class="note">コイン +'+got+'</p>':'')
     :fr?'<b class="big res-ok">フリー走行おわり</b><div class="stars">'+stars(n)+'</div>'+rep.html+(got?'コイン +'+got:'')
     :'<b class="big '+(ok?'res-ok':'res-ng')+'">'+(ok?'ミッションクリア！':'ミッション失敗')+'</b><div class="stars">'+stars(n)+'</div>なめらか度 '+Math.round(r*100)+'%　最大コンボ '+S.maxCombo+(got?'<br>コイン +'+got:''))+'<div class="row"><button class="go" id="again">もう一度</button><button class="sub" id="back">'+(fromHome?'ホームへ':'メニューへ')+'</button></div>';
+  if(k==='weak')aiComment();   // AIコーチのコメントを取りに行く（coach.js。中継サーバーがあるときだけ）
   $('again').onclick=()=>begin(sel,fromHome);$('back').onclick=()=>{show(false);buildList()};
   // AIコーチの今日のメニュー（plan.js）：ステップを進めて、次のステップがあればボタンを出す
   const nx=planDone(k,sel);

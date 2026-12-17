@@ -408,3 +408,8 @@ html.zoomed .stage{touch-action:pinch-zoom}
 @media (prefers-reduced-motion:reduce){.gg-bar i{animation:none}}
 /* 結果のカードは、シフトレバーやペダルより上に出す（長い結果でも、操作部品に隠れないように） */
 .result{z-index:45}
+/* AIコーチのコメント（Claude が書く。coach.js の aiComment） */
+.aic{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#eaf4ff;border:1.5px solid #b9d9fb;color:#14314f;text-align:left}
+.aic[hidden]{display:none}
+.rep .aic b{display:block;font-size:.85rem;text-align:left;color:#0b5cad;margin-bottom:4px}
+.aic p{margin:0;font-size:.9rem;line-height:1.6}

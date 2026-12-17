@@ -1,0 +1,12 @@
+# AIコーチのコメントを書く中継サーバー（Cloudflare Worker）の設定
+name = "drivecoach-ai-comment"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# このサーバーを使ってよいサイト（カンマ区切り）。ほかのサイトからは使えない
+ALLOWED_ORIGINS = "https://tamu5011-s.github.io,http://127.0.0.1:8765,http://localhost:8765"
+
+# APIキーはここに書かない。次のコマンドで、Cloudflare の秘密の設定に入れる：
+#   npx wrangler secret put ANTHROPIC_API_KEY
