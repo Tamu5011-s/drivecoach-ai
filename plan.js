@@ -76,11 +76,11 @@ function quizOpen(done){
     setTimeout(()=>{
       card.querySelector('.qsay').textContent='メニューができました！';
       card.querySelector('.qsub').textContent='ホームのカードで、今日の練習を見てみよう';
-      card.classList.add('ready');
+      card.classList.add('ready');box.classList.add('ready');   // ハンドルと一緒に、背景も緑に
     },1800);
     setTimeout(close,3000);
   }
-  function close(){box.classList.add('out');setTimeout(()=>{box.hidden=true;box.classList.remove('out');card.classList.remove('busy','ready');weakHome();if(done)done()},400)}
+  function close(){box.classList.add('out');setTimeout(()=>{box.hidden=true;box.classList.remove('out');card.classList.remove('busy','ready');box.classList.remove('ready');weakHome();if(done)done()},400)}
   box.hidden=false;draw();
 }
 

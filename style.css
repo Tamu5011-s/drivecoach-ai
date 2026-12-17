@@ -141,7 +141,15 @@ canvas{width:100%;height:100%;object-fit:contain;display:block}
 .qan .qorb svg{padding:28px}
 .busy .qorb svg{animation:wlGlow 1.2s ease-in-out infinite,qSpin 2.4s linear infinite}
 .busy .qorb i{animation-duration:1.4s}
-.ready .qorb svg{animation:wlGlow 3s ease-in-out infinite;background:radial-gradient(circle at 40% 35%,#b5ffd8,#2fbf7d 60%,#178a57)}
+.ready .qorb svg{animation:qGlowG 3s ease-in-out infinite;background:radial-gradient(circle at 40% 35%,#b5ffd8,#2fbf7d 60%,#178a57)}
+/* メニューができたら、ハンドルと一緒に背景も緑の夜空にふわっと変わる */
+#qz::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1s ease;
+  background:radial-gradient(90% 55% at 50% 22%,#1f9a68 0%,#0c5c3c 50%,#062c1c 100%)}
+#qz.ready::after{opacity:1}
+#qz .qcard{z-index:1}
+#qz.ready .qsay{text-shadow:0 0 16px rgba(140,255,200,.55)}
+#qz.ready .qorb i{border-color:rgba(170,255,210,.6)}
+@keyframes qGlowG{0%,100%{box-shadow:0 0 24px 6px rgba(120,255,180,.45)}50%{box-shadow:0 0 48px 16px rgba(150,255,200,.75)}}
 @keyframes qSpin{to{transform:rotate(360deg)}}
 .qdot3 i{font-style:normal;animation:qBlink 1.2s infinite}.qdot3 i:nth-child(2){animation-delay:.2s}.qdot3 i:nth-child(3){animation-delay:.4s}
 @keyframes qBlink{0%,100%{opacity:.2}50%{opacity:1}}
