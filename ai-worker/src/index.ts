@@ -121,12 +121,12 @@ export default {
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
     try {
-      const res = await client.beta.messages.create({
-        model: "claude-opus-5-5",
+      // 短いコメントなので、安くて速い Claude Haiku 5.5 で十分。
+      // ことわられたとき（stop_reason が refusal）は、コメントなしで返す（ゲームはコメントの欄を消すだけ）
+      const res = await client.messages.create({
+        model: "claude-haiku-5-5",
         max_tokens: 4000,
-        output_config: { effort: "low" }, // 短いコメントなので、考えすぎない
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default", // 万一ことわられたときは、別のモデルが書く
+        output_config: { effort: "low" }, // 考えすぎない
         system: SYSTEM,
         messages: [{ role: "user", content: prompt }],
       });
