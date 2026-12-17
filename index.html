@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DriveCoach">
 <title>DriveCoach AI 3D</title>
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
 <!-- スマホで初めて開いたときだけ出る：操作方法を選ぶ画面（input.js の「最初の画面」） -->
@@ -86,7 +86,7 @@
 </main>
 </div>
 <div id="game" hidden>
-<div class="top"><button class="sub" id="quit">← やめる</button><button class="sub" id="vw">視点：後ろ</button><button class="sub" id="fin" hidden aria-label="終了して診断">🏁 診断</button><button class="sub" id="zero" aria-label="今の持ち方をハンドルまっすぐにする">⟲ まっすぐ</button><button class="sub" id="flip" aria-label="画面の上下を入れかえる">⇅</button><b id="mt"></b><span id="combo"></span><span class="stars" id="live"></span></div>
+<div class="top"><button class="sub" id="quit">← やめる</button><button class="sub" id="vw">視点：後ろ</button><button class="sub" id="fin" hidden aria-label="終了して診断">🏁 診断</button><button class="sub" id="zero" aria-label="今の持ち方をハンドルまっすぐにする">⟲ まっすぐ</button><button class="sub" id="flip" aria-label="画面の上下を入れかえる">⇅</button><button class="sub" id="help" aria-label="操作のせつめい">？</button><b id="mt"></b><span id="combo"></span><span class="stars" id="live"></span></div>
 <div class="stage"><canvas id="cv" width="360" height="520" aria-label="道路と自車の画面"></canvas>
 <div class="fb" id="fb" role="status" aria-live="polite"></div>
 <div class="wki" id="wki"></div>
@@ -103,6 +103,7 @@
 <div class="wheel" id="wh" aria-label="ハンドル"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="50" cy="50" r="9" fill="currentColor"/><path d="M50 59V91M41 50H9M59 50H91" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="8" r="4" fill="#ff9a1a"/></svg></div>
 <div class="rotate">📱 スマホを横向きにして、ハンドルのように両手で持とう</div>
 </div>
+<div class="tut" id="tut" hidden></div>
 <div class="result" id="res" hidden></div></div>
 <div class="ctl">
 <div class="sens">
@@ -117,16 +118,17 @@
      増やさないと、前に開いた人のブラウザに古いファイルが残って、新旧が混ざることがあります。 -->
 <button id="unzoom" hidden>🔍 拡大をもとに戻す</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="missions.js?v=34"></script>
-<script src="input.js?v=34"></script>
-<script src="touch.js?v=34"></script>
-<script src="cars.js?v=34"></script>
-<script src="render3d.js?v=34"></script>
-<script src="garage.js?v=34"></script>
-<script src="freedrive.js?v=34"></script>
-<script src="hill.js?v=34"></script>
-<script src="coach.js?v=34"></script>
-<script src="plan.js?v=34"></script>
-<script src="main.js?v=34"></script>
+<script src="missions.js?v=35"></script>
+<script src="input.js?v=35"></script>
+<script src="touch.js?v=35"></script>
+<script src="cars.js?v=35"></script>
+<script src="render3d.js?v=35"></script>
+<script src="garage.js?v=35"></script>
+<script src="freedrive.js?v=35"></script>
+<script src="hill.js?v=35"></script>
+<script src="coach.js?v=35"></script>
+<script src="tut.js?v=35"></script>
+<script src="plan.js?v=35"></script>
+<script src="main.js?v=35"></script>
 </body>
 </html>

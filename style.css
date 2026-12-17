@@ -353,3 +353,24 @@ html.touch .pedal i{border-radius:13px}
 /* 地図：タップで大きく（画面のまん中に、街ぜんぶ） */
 #mm{cursor:pointer;z-index:6}
 #mm.big,html.touch #mm.big{position:fixed;left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:min(88vw,70vh,420px);height:min(88vw,70vh,420px);z-index:30;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+/* 初めて走るときの「操作のせつめい」（tut.js）：説明している部品を光らせて、ほかは暗くする */
+.tut{position:absolute;inset:0;z-index:40;background:rgba(5,12,20,.62)}
+.tut[hidden]{display:none}
+.tut-hi{z-index:41!important;outline:3px solid #ffd76a;outline-offset:3px;border-radius:14px;box-shadow:0 0 0 6px rgba(255,215,106,.25),0 0 28px 8px rgba(255,215,106,.55);animation:tutPulse 1.6s ease-in-out infinite}
+@keyframes tutPulse{50%{box-shadow:0 0 0 10px rgba(255,215,106,.12),0 0 40px 14px rgba(255,215,106,.7)}}
+.tut-card{position:absolute;left:8px;right:8px;top:8px;margin:0 auto;max-width:420px;max-height:calc(100% - min(42%,230px) - 100px);min-height:0;overflow:auto;box-sizing:border-box;
+  padding:12px 14px;border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:.92rem;line-height:1.55;animation:wlIn .35s ease both}
+html:not(.touch) .tut-card{max-height:calc(100% - 16px)}
+.tut-card h2{margin:2px 0 6px;font-size:1.15rem;color:var(--blue)}
+.tut-card p{margin:0 0 6px}
+.tut-top{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;color:var(--sub)}
+.tut-skip{background:none;border:0;color:var(--sub);font:inherit;cursor:pointer;padding:4px 0}
+.tut-row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.tut-row .go{flex:1;max-width:220px}
+.tg{color:var(--good)}.tr{color:var(--bad)}.to{color:#d97a00}
+/* 横向き（ゲーム画面を回しているとき・横にしたとき）は、左右のペダルのあいだに出す */
+html.touch.rotL .tut-card,html.touch.rotR .tut-card{left:100px;right:100px;max-height:calc(100% - 16px)}
+@media (orientation:landscape){html.touch .tut-card{left:100px;right:100px;max-height:calc(100% - 16px)}}
+@media (prefers-reduced-motion:reduce){.tut-hi{animation:none}.tut-card{animation:wlFade .3s ease both}}
+/* 「画面の見方」は上のメッセージも光らせるので、カードはまん中に */
+.tut-card.tut-mid,html.touch .tut-card.tut-mid{top:50%;transform:translateY(-50%);max-height:calc(100% - 150px);animation:none}

@@ -1,7 +1,7 @@
 /* 画面の切り替え（メニュー⇔ゲーム）、開始・終了、毎フレームのループ。 */
 /* ファイルがそろっているかの確認（足りないとき、画面の上に知らせます） */
 (function(){
-  const NEED={planDone:'plan.js',stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js',touchTick:'touch.js',hillAt:'hill.js'};
+  const NEED={planDone:'plan.js',stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js',touchTick:'touch.js',hillAt:'hill.js',tutOpen:'tut.js'};
   const lack=Object.keys(NEED).filter(k=>new Function('return typeof '+k)()==='undefined').map(k=>NEED[k]);
   if(lack.length){const w=document.createElement('div');w.className='gmsg';w.style.cssText='color:var(--bad);margin:12px';
     w.textContent='足りないファイルがあります：'+[...new Set(lack)].join('、')+'（index.html と同じフォルダに置いてください）';document.body.prepend(w)}
@@ -31,6 +31,7 @@ function begin(i,home){
   $('fin').hidden=!fr;$('mm').hidden=!fr;
   $('mt').textContent=m.n;$('gt').textContent=m.g;$('res').hidden=true;$('lim').hidden=true;$('gear').hidden=!fr;$('game').classList.toggle('freeK',m.k==='free');if(fr)gearUI();setW(0);camTh=0;show(true);
   say(m.k==='weak'?S.F.note:fr?'AIコーチ：準備OK。左側通行で、信号・標識・制限速度を守って街を走ろう。':m.k==='turn'?'交差点が近づいたら、ウインカーと減速を。':'スタート！','');
+  if(tutClose)tutClose(true);tutOpen();   // 初めての操作があれば、せつめいを出す（tut.js）
 }
 function finish(ok){
   S.run=false;$('fin').hidden=true;
@@ -51,7 +52,7 @@ function finish(ok){
     const row=R.querySelector('.row');row.prepend(b);$('again').className='sub'}
   say(fr?'AIコーチ：おつかれさまでした！':ok?'🎉 ミッションクリア！':'もう一度挑戦しましょう。',ok?'good':'bad');
 }
-$('quit').onclick=()=>{S.run=false;show(false);buildList()};
+$('quit').onclick=()=>{if(tutClose)tutClose(true);S.run=false;show(false);buildList()};
 $('fin').onclick=()=>{if(S.run)finish(true)};
 $('hfree').onclick=()=>begin(MI('free'));
 $('vw').onclick=()=>{fpv=!fpv;$('vw').textContent=fpv?'視点：運転席':'視点：後ろ'};

@@ -164,8 +164,10 @@ function lockHelp(card,done){
 /* スマホで画面を拡大（ピンチ・ダブルタップ）できないようにする。
    拡大したまま戻せなくなって、ペダルやハンドルにさわれなくなるのを防ぐため。
    iPhone の Safari は viewport の user-scalable=no を無視するので、ここでも止める。 */
-['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
-document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+/* ただし、もう拡大されてしまっているときは止めない（止めると、つまんで小さくすることも、2回タップで戻すこともできなくなる） */
+const isZoomed=()=>!!window.visualViewport&&visualViewport.scale>1.02;
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>{if(!isZoomed())e.preventDefault()},{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!isZoomed())e.preventDefault()},{passive:false});
 /* ダブルタップで拡大されるのを止める。
    iPhone の Safari は、ボタン以外（文字やカードのすき間など）をすばやく2回さわると拡大してしまう。
    2回目のタッチが 350ミリ秒以内で近い場所なら、そのタッチを取り消す。
@@ -177,7 +179,7 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault
     const c=e.changedTouches[0],now=e.timeStamp;
     const quick=now-t0<350&&Math.hypot(c.clientX-x0,c.clientY-y0)<40;
     t0=now;x0=c.clientX;y0=c.clientY;
-    if(quick&&!e.target.closest('button,input,select,textarea,a,summary,label,.tc,.gear,.qo')){e.preventDefault();t0=0}
+    if(quick&&!isZoomed()&&!e.target.closest('button,input,select,textarea,a,summary,label,.tc,.gear,.qo')){e.preventDefault();t0=0}
   },{passive:false});
 })();
 /* それでも拡大されてしまったとき（iPhone は拡大を完全には止められない）：
@@ -187,17 +189,23 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault
   const vv=window.visualViewport,meta=document.querySelector('meta[name=viewport]'),btn=$('unzoom');
   if(!vv||!meta||!btn)return;
   const BASE=meta.content,zoomed=()=>vv.scale>1.02;
-  function unzoom(){
-    if(!zoomed())return;
-    meta.content='width=device-width, initial-scale=1, viewport-fit=cover';
-    setTimeout(()=>{meta.content=BASE;place()},60);
+  /* 戻し方は端末によって効くものがちがうので、いくつかの書き方を順に試す（試すたびに元の設定に戻す） */
+  const TRY=['width=device-width, initial-scale=1, viewport-fit=cover',
+             'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover',
+             'width=device-width, initial-scale=1.0001, maximum-scale=1.0001, user-scalable=no, viewport-fit=cover'];
+  function unzoom(k){
+    k=k||0;if(!zoomed()||k>=TRY.length)return;
+    meta.content=TRY[k];
+    setTimeout(()=>{meta.content=BASE;place();setTimeout(()=>unzoom(k+1),150)},80);
   }
+  const MSG='🔍 拡大をもとに戻す';
   function place(){   // ボタンを、今見えている範囲の左上に、拡大されても同じ大きさで出す
-    const z=zoomed();if(btn.hidden===z)btn.hidden=!z;   // 変わったときだけ書きかえる（0.5秒ごとの確認を軽くする）
+    const z=zoomed();if(btn.hidden===z){btn.hidden=!z;if(!z)btn.textContent=MSG}   // 変わったときだけ書きかえる（0.5秒ごとの確認を軽くする）
     if(z)btn.style.transform='translate('+vv.offsetLeft+'px,'+vv.offsetTop+'px) scale('+(1/vv.scale)+')';
   }
   vv.addEventListener('resize',place);vv.addEventListener('scroll',place);
   setInterval(place,500);   // 拡大の知らせが来ない端末でも、ボタンが出るように0.5秒ごとにも確かめる
   document.addEventListener('touchend',e=>{if(!e.touches.length)setTimeout(unzoom,120)},{passive:true});
-  btn.addEventListener('click',()=>{unzoom();setTimeout(()=>{if(zoomed())btn.textContent='2本の指をつまむように動かして、小さくしてね'},500)});
+  // それでも戻らないとき：拡大中はピンチと2回タップを止めないようにしたので、指で戻せる
+  btn.addEventListener('click',()=>{unzoom();setTimeout(()=>{if(zoomed())btn.textContent='2本の指でつまんで小さくするか、画面をすばやく2回タップしてね'},900)});
 })();
