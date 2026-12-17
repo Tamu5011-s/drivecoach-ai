@@ -374,10 +374,6 @@ html.touch.rotL .tut-card,html.touch.rotR .tut-card{left:100px;right:100px;max-h
 @media (prefers-reduced-motion:reduce){.tut-hi{animation:none}.tut-card{animation:wlFade .3s ease both}}
 /* 「画面の見方」は上のメッセージも光らせるので、カードはまん中に */
 .tut-card.tut-mid,html.touch .tut-card.tut-mid{top:50%;transform:translateY(-50%);max-height:calc(100% - 150px);animation:none}
-/* 拡大されてしまったとき（input.js が html.zoomed をつける）：どこでもピンチ・2回タップで戻せるようにする。
-   ペダルやハンドルにさわって車が動かないよう、そのあいだは操作部品を指で押せないようにする */
-html.zoomed,html.zoomed *{touch-action:auto!important}
-html.zoomed .tc,html.zoomed .tc *,html.zoomed .gear{pointer-events:none!important}
 /* 「？」の目次 */
 .tut-card.tut-full,html.touch .tut-card.tut-full{max-height:calc(100% - 16px)}
 .tut-card h3{margin:8px 0 2px;font-size:.98rem}
@@ -385,3 +381,11 @@ html.zoomed .tc,html.zoomed .tc *,html.zoomed .gear{pointer-events:none!importan
 .tut-list button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;font:inherit;font-weight:700;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer}
 .tut-list button b{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--blue);color:var(--onblue);font-size:.8rem}
 .tut-list button span{margin-left:auto;color:var(--sub);font-size:1.2rem}
+/* 拡大されてしまったとき（input.js が html.zoomed と --zt をつける）：
+   ゲーム画面を、今見えている範囲にぴったり合わせて縮める。拡大されたままでも、ふつうの大きさで見えて遊べる。
+   横向き（rotL / rotR）のときは、回すのと一緒に合わせる。
+   操作部品のないところ（道路の上など）では、2本の指でつまんで戻すこともできる */
+html.zoomed #game{transform-origin:0 0;transform:var(--zt)}
+html.zoomed.rotR #game{transform:var(--zt) rotate(90deg) translateY(-100%)}
+html.zoomed.rotL #game{transform:var(--zt) rotate(-90deg) translateX(-100%)}
+html.zoomed .stage{touch-action:pinch-zoom}

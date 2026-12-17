@@ -3,6 +3,9 @@
      一度見た説明はその端末に覚えておく（dc_tut）。シフトレバーはフリー走行などで初めて出たときに説明する。
    ・上の「？」：説明の目次を出す。操作のほかに、発進・停止・曲がり方・交通ルールなども、選んで読める。
    説明している部品は光らせて、ほかは暗くする。説明のあいだは車は止まっていて、ペダルなどは試しにさわれる。 */
+/* 完成するまでは、走りはじめるたびに毎回説明を出す（見たかどうかは気にしない）。
+   公開して落ち着いたら false にすると、まだ見ていない説明だけ（初めてのときだけ）になる。 */
+const TUT_ALWAYS=true;
 let tutSeen=[];try{tutSeen=JSON.parse(localStorage.getItem('dc_tut')||'[]')}catch(e){}
 const tutVis=id=>{const el=$(id);return !!el&&!el.hidden&&el.offsetParent!==null};
 const tP=t=>'<p>'+t+'</p>';
@@ -60,7 +63,7 @@ const TUT={
 const TUT_ORDER=['pedal','wheel','signal','gear','screen','buttons','start','stop','turn','rules','hill','score'];
 /* 初めて走るとき：まだ見ていない操作の説明（似たものは1枚にまとめる） */
 function tutFirst(){
-  const want=k=>!tutSeen.includes(k),st=[];
+  const want=k=>TUT_ALWAYS||!tutSeen.includes(k),st=[];
   ['pedal','wheel'].forEach(k=>{if(want(k))st.push([k])});
   const g=[].concat(want('signal')?['signal']:[],tutVis('gear')&&want('gear')?['gear']:[]);if(g.length)st.push(g);   // ウインカーとシフトレバーは1枚に
   if(want('screen'))st.push(['screen']);

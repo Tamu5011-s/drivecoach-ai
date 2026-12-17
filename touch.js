@@ -8,7 +8,9 @@ const PEDAL_LABEL=18;   // ペダルの上にある名前の高さ。つまみ�
 
 /* ---- ペダル ---- */
 /* ゲーム画面の中での縦の位置（画面を90°回して表示しているときは、指の横の動きが「上下」になる） */
-const ly=e=>{const c=document.documentElement.classList;return c.contains('rotR')?-e.clientX:c.contains('rotL')?e.clientX:e.clientY};
+/* 拡大されているとき（html.zoomed）は、ゲーム画面を縮めて見せているので、指の動きを倍率の分だけ大きくして、ふだんと同じ効き方にする */
+const ly=e=>{const c=document.documentElement.classList,z=c.contains('zoomed')&&window.visualViewport?visualViewport.scale:1;
+  return (c.contains('rotR')?-e.clientX:c.contains('rotL')?e.clientX:e.clientY)*z};
 function pedal(el,key,start){
   let id=null,y0=0;
   const fill=el.querySelector('i');

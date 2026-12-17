@@ -182,9 +182,11 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!isZoomed())e.p
     if(quick&&!isZoomed()&&!e.target.closest('button,input,select,textarea,a,summary,label,.tc,.gear,.qo')){e.preventDefault();t0=0}
   },{passive:false});
 })();
-/* それでも拡大されてしまったとき（iPhone は拡大を完全には止められない）：
-   ・指を離したら、自動でもとの大きさに戻す（viewport の設定を書きなおすと Safari が拡大をやめる）
-   ・戻らないときのために「拡大をもとに戻す」ボタンを、拡大された画面の左上に出す */
+/* それでも拡大されてしまったとき（iPhone は拡大を完全には止められず、プログラムで戻せないこともある）：
+   ・ゲーム画面を、今見えている範囲にぴったり合わせて縮めて表示する（html.zoomed と --zt。style.css）。
+     拡大されたままでも、ゲームはふつうの大きさで見えて、そのまま遊べる
+   ・指を離したら、一度だけ自動でもとの大きさに戻してみる（viewport の設定を書きなおす）
+   ・「拡大をもとに戻す」ボタンを、見えている範囲の左上に出す。戻らなければ、タップで消せる */
 (function(){
   const vv=window.visualViewport,meta=document.querySelector('meta[name=viewport]'),btn=$('unzoom');
   if(!vv||!meta||!btn)return;
@@ -198,24 +200,27 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!isZoomed())e.p
     meta.content=TRY[k];
     setTimeout(()=>{meta.content=BASE;place();setTimeout(()=>unzoom(k+1),150)},80);
   }
-  const MSG='🔍 拡大をもとに戻す';
-  let tries=0;   // ボタンを押した回数（2回目からは、読みこみなおして戻す）
-  function place(){   // ボタンを、今見えている範囲の左上に、拡大されても同じ大きさで出す
+  const MSG='🔍 拡大をもとに戻す',root=document.documentElement;
+  let was=false,tried=false,tries=0,gone=false;   // was：前回の確認で拡大中だったか。tried：この拡大で自動の戻しを試したか。gone：ボタンを消したか
+  function place(){
     const z=zoomed();
-    if(btn.hidden===z){   // 変わったときだけ書きかえる（0.5秒ごとの確認を軽くする）
-      btn.hidden=!z;if(!z){btn.textContent=MSG;tries=0}
-      /* 拡大中は html.zoomed：ゲーム画面でもピンチと2回タップが効くようにする（style.css）。
-         ふだんのゲーム画面は、ペダルやハンドルを指で動かすためにピンチなどを止めていて、それでは小さくできないため */
-      document.documentElement.classList.toggle('zoomed',z);
+    if(z!==was){   // 変わったときだけ（0.5秒ごとの確認を軽くする）
+      was=z;root.classList.toggle('zoomed',z);
+      if(!z){btn.textContent=MSG;tries=0;tried=false;gone=false;root.style.removeProperty('--zt')}
     }
-    if(z)btn.style.transform='translate('+vv.offsetLeft+'px,'+vv.offsetTop+'px) scale('+(1/vv.scale)+')';
+    btn.hidden=!z||gone;
+    if(!z)return;
+    // 今見えている範囲（左上の位置と、拡大の倍率）に合わせる。ボタンも、ゲーム画面も
+    const t='translate('+vv.offsetLeft+'px,'+vv.offsetTop+'px) scale('+(1/vv.scale)+')';
+    btn.style.transform=t;root.style.setProperty('--zt',t);
   }
   vv.addEventListener('resize',place);vv.addEventListener('scroll',place);
-  setInterval(place,500);   // 拡大の知らせが来ない端末でも、ボタンが出るように0.5秒ごとにも確かめる
-  document.addEventListener('touchend',e=>{if(!e.touches.length)setTimeout(unzoom,120)},{passive:true});
+  setInterval(place,500);   // 拡大の知らせが来ない端末でも、0.5秒ごとにも確かめる
+  // 指を離したら、この拡大で一度だけ自動で戻してみる（遊んでいるあいだに何度も設定を書きかえないように）
+  document.addEventListener('touchend',e=>{if(!e.touches.length&&zoomed()&&!tried){tried=true;setTimeout(unzoom,120)}},{passive:true});
   btn.addEventListener('click',()=>{
-    if(tries++){location.reload();return}   // 2回目：ページを読みこみなおす（いちばん確実に戻る）
+    if(tries++){gone=true;place();return}   // 2回目：ボタンを消す（拡大されたままでも、ゲームはふつうに遊べる）
     unzoom();
-    setTimeout(()=>{if(zoomed())btn.textContent='2本の指でつまんで小さくしてね。戻らないときは、もう一度ここを押すと読みこみなおします'},900);
+    setTimeout(()=>{if(zoomed())btn.textContent='戻せませんでした。このままでも遊べます（タップで消す）'},900);
   });
 })();
