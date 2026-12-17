@@ -203,9 +203,10 @@ function weakBegin(){
   let focus=planFocus()||weakTop(),noData=!WK_KEYS.some(k=>weak[k]);   // 今日のメニューのテーマ（plan.js）を優先
   if(!focus.length)focus=['turn','pedal'];
   const mk=rtMake(focus);
-  S.W={focus,noData,goal:rtGoalKind(focus),parkT:0,res:{},before:{},route:mk.route,cnt:mk.c,in0:[0,-1],k:0,off:0,cur:null,good0:0,
+  S.W={focus,noData,goal:rtGoalKind(focus),parkT:0,res:{},all:{},midT:0,slowT:0,before:{},route:mk.route,cnt:mk.c,in0:[0,-1],k:0,off:0,cur:null,good0:0,
        leg:null,ap:null,st:null,done:false};
   focus.forEach(k=>{S.W.res[k]={ok:0,ng:0};S.W.before[k]=weak[k]?weak[k].v:null});
+  WK_KEYS.forEach(k=>S.W.all[k]={ok:0,ng:0});        // 結果のゲージ用：テーマ以外の課題の結果も数えておく
   S.px=FD.G[1]-FD.LANE;S.py=FD.G[2]+FD.SP/2;
   freeBegin(focus.includes('dist')?14:FD.NPC);       // 車間が苦手なら、まわりの車を多くする
   legStart();S.W.st={h0:S.F.harsh};                  // 最初の発進もチェック
@@ -217,7 +218,7 @@ function weakBegin(){
 }
 function legStart(){const F=S.F;S.W.leg={t:0,d:0,lane:0,mid:0,spd:0,near:0,tail0:F.tail,hits0:F.hits}}
 /* 課題の結果を1つ記録（テーマの項目だけ） */
-function rtRes(k,ok){const r=S.W.res[k];if(!r)return false;r[ok?'ok':'ng']++;return true}
+function rtRes(k,ok){const a=S.W.all[k];if(a)a[ok?'ok':'ng']++;const r=S.W.res[k];if(!r)return false;r[ok?'ok':'ng']++;return true}
 /* 区間（交差点と交差点のあいだ）が終わったときの評価 */
 function legEnd(){
   const W=S.W,L=W.leg,F=S.F,say=[];if(!L)return;
@@ -271,7 +272,7 @@ function stepW(dt){
     const fx=Math.sin(S.th),fz=-Math.cos(S.th);
     const lead=npcs.some(n=>{const rx=n.x-S.px,rz=n.z-S.py,al=rx*fx+rz*fz,lt=Math.abs(rx*fz-rz*fx);return al>0&&al<150&&lt<24&&Math.cos(n.th-S.th)>.7});
     if(lead&&S.v>5)W.leg.near+=dt;
-    if(!lead&&!R.hill&&!R.lot&&W.leg.d>40&&cn&&cn.al>FD.HALF+120&&!(W.goal==='park'&&W.k>=W.route.length)){W.leg.mid+=dt;if(S.v>=F.lim-8&&S.v<=F.lim+1)W.leg.spd+=dt}
+    if(!lead&&!R.hill&&!R.lot&&W.leg.d>40&&cn&&cn.al>FD.HALF+120&&!(W.goal==='park'&&W.k>=W.route.length)){W.leg.mid+=dt;W.midT+=dt;if(S.v<F.lim-12)W.slowT+=dt;if(S.v>=F.lim-8&&S.v<=F.lim+1)W.leg.spd+=dt}
   }
   // 止まるところ（赤・黄信号、「止まれ」）に近づいた：なめらかに止まれるか
   if(cn&&!R.inX&&cn.al<FD.HALF+180){
@@ -313,11 +314,72 @@ function stepW(dt){
 /* 進み具合（ルートの交差点をいくつ通ったか） */
 function weakProg(){const W=S.W;if(!W)return 0;return W.done?1:clamp(W.k/(W.route.length+1),0,1)}
 
-/* 終わったときの結果。課題の結果で苦手度を更新して、前後を見せる */
+/* ---- 結果の評価：ジャンルごとに 0〜100 点（ゲージで「悪い ― 良い」を見せる） ----
+   課題の結果（W.all：できた／できなかった回数）と、走っているあいだの記録（S.F）をまぜて決める。
+   点数のきびしさを変えたいときは、下の式の数字（1回あたり何点引くか など）を変える。 */
+function coachEval(){
+  const W=S.W,F=S.F,T=Math.max(20,S.total),min=T/60;
+  const rate=k=>{const a=W.all[k],n=a?a.ok+a.ng:0;return n?a.ok/n:null};
+  const mix=(base,k)=>{const r=rate(k);return Math.round(clamp(r===null?base:base*.5+r*100*.5,0,100))};   // 課題の結果があれば半分ずつ
+  const over=F.spd/T,slow=W.midT>5?W.slowT/W.midT:0;
+  const g=[
+    {k:'handle',n:'ハンドルさばき',s:mix(100-(F.wrong+F.off+(F.cent||0))/T*250-(F.rail||0)*8,'lane'),
+     why:[[F.wrong>1,'右側（逆走）を走ってしまった'],[(F.cent||0)>2,'中央線の上を走る時間があった'],[F.off>1,'道路からはみ出した'],[F.rail>0,'ガードレールにこすった']],
+     good:'車線のまん中を、ふらつかずに走れています',tip:'ハンドルは小さく、少しずつ動かそう'},
+    {k:'speed',n:'スピード感',s:mix(100-over*220-Math.max(0,slow-.3)*120,'speed'),
+     why:[[over>.05,'制限速度をこえる時間が'+Math.round(F.spd)+'秒あった'],[slow>.4,'まっすぐな道で、ゆっくりすぎる時間が長かった']],
+     good:'制限速度に合わせて、ちょうどいい速さで走れています',tip:over>=slow?'速度の数字と標識を、ときどき見くらべよう':'まっすぐな道では、制限速度の少し下まで出してOK'},
+    {k:'pedal',n:'ペダルさばき',s:mix(100-F.harsh/min*20-(F.roll||0)*10,'pedal'),
+     why:[[F.harsh>0,'急なアクセル・ブレーキが'+F.harsh+'回'],[(F.roll||0)>0,'坂道で後ろに下がった']],
+     good:'発進も停止も、なめらかです',tip:'ペダルは「じわっと」押して、「じわっと」離そう'},
+    {k:'turn',n:'曲がり方',s:F.turns?mix(F.goodTurns/F.turns*100,'turn'):null,
+     why:[[F.noSig>0,'ウインカーなしで曲がったのが'+F.noSig+'回'],[F.fastTurn>0,'速いまま曲がったのが'+F.fastTurn+'回']],
+     good:'ウインカーと減速をしてから、きれいに曲がれています',tip:'曲がる手前で「減速 → ウインカー → ハンドル」の順に'},
+    {k:'rules',n:'交通ルール',s:Math.round(clamp(100-(F.sigRun||0)*25-(F.stopRun||0)*20-F.wrong/T*300,0,100)),
+     why:[[F.sigRun>0,'赤信号で交差点に入ったのが'+F.sigRun+'回'],[F.stopRun>0,'「止まれ」で止まらなかったのが'+F.stopRun+'回'],[F.wrong>1,'右側（逆走）を走った']],
+     good:'信号・標識をしっかり守れています',tip:'信号と「止まれ」が見えたら、早めにアクセルを離そう'},
+    {k:'safe',n:'車間・安全',s:mix(100-F.hits*25-F.tail/T*250,'dist'),
+     why:[[F.hits>0,'まわりの車とぶつかったのが'+F.hits+'回'],[F.tail>2,'前の車に近づきすぎた']],
+     good:'前の車との距離を、しっかりあけられています',tip:'前の車とのあいだは、車2〜3台分あけよう'}
+  ];
+  return{g,over,slow};
+}
+/* ゲージ1本。s が null のときは「今回はチェックなし」 */
+const VERDICT=s=>s>=85?['とても良い','#1f9d63']:s>=70?['良い','#5cb85c']:s>=50?['ふつう','#d9a400']:s>=30?['もう少し','#e8792b']:['悪い','#d6452f'];
+function gaugeHTML(x){
+  if(x.s===null)return '<div class="gg"><div class="gg-h"><b>'+x.n+'</b><span class="gg-v" style="color:var(--sub)">今回はチェックなし</span></div><small>このルートでは、チェックする場面がありませんでした</small></div>';
+  const v=VERDICT(x.s),bad=x.why.filter(w=>w[0]).map(w=>w[1]);
+  return '<div class="gg"><div class="gg-h"><b>'+x.n+'</b><span class="gg-v" style="color:'+v[1]+'">'+v[0]+'</span></div>'
+    +'<div class="gg-bar" role="meter" aria-label="'+x.n+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+x.s+'" aria-valuetext="'+v[0]+'"><i style="left:'+x.s+'%"></i></div>'
+    +'<div class="gg-ends"><span>悪い</span><span>良い</span></div>'
+    +'<small>'+(x.s>=70?'👍 '+x.good:'⚠️ '+(bad[0]||'まだ安定していません')+'。'+x.tip)+'</small></div>';
+}
+/* 運転タイプ：点数のかたよりから、あなたのタイプを決める（おもしろく、でも直すところがわかる名前に） */
+function driverType(E){
+  const s={};E.g.forEach(x=>s[x.k]=x.s===null?75:x.s);
+  const all=E.g.filter(x=>x.s!==null).map(x=>x.s),low=Math.min(...all);
+  const T=(i,n,d)=>({i,n,d});
+  if(low>=80)return T('🏆','安全運転マイスター','どのジャンルも高得点。教習所の先生もうなる、お手本の運転です。');
+  if(E.over>.12&&(s.rules<60||s.pedal<60||s.safe<60))return T('🔥','平地の暴徒','街を自分のサーキットだと思っていませんか？スピードを落とすだけで、ほかの点数もぐんと上がります。');
+  if(E.slow>.5&&s.speed<70&&s.rules>=70&&s.safe>=70)return T('🐢','慎重すぎるカメさん','安全第一はすばらしい！でも、ゆっくりすぎると後ろの車がこまります。もう少しだけ自信を持って。');
+  if(low>=65)return T('⚖️','バランス型ドライバー','大きな弱点はなし。あとはいちばん低いジャンルをみがけば、マイスターも目の前です。');
+  const k=E.g.filter(x=>x.s!==null).sort((a,b)=>a.s-b.s)[0].k;
+  return {
+    handle:T('🐍','くねくね蛇行ドライバー','ハンドルを大きく動かしすぎかも。小さく、少しずつ動かすのがコツです。'),
+    speed:E.over>=E.slow?T('💨','スピード狂の卵','気づくとスピードが出ているタイプ。ときどき速度の数字を見るクセをつけよう。')
+                        :T('🐢','のんびりカメさん','ゆったり走るのは悪くないけど、制限速度の少し下までは出してOK。'),
+    pedal:T('🐴','じゃじゃ馬ペダル使い','ペダルの押し方が急で、車がガクッとなりがち。「じわっと」を意識しよう。'),
+    turn:T('🌀','ウインカー忘れの風来坊','曲がるときの合図がたりないかも。曲がる前は「減速 → ウインカー」をセットで。'),
+    rules:T('🚥','信号ブレイカー','信号や「止まれ」を見落としがち。交差点が近づいたら、まず信号と標識を見よう。'),
+    safe:T('🧲','車間ギリギリのせっかちさん','前の車にくっつきがち。車2〜3台分あけると、あわてずに止まれます。')
+  }[k];
+}
+/* 終わったときの結果。運転タイプ → ジャンルごとのゲージ → 今日のテーマの結果（苦手度の前後） */
 function weakReport(){
-  const W=S.W;let h='<div class="rep"><b>AIコーチの結果</b><span class="note">今日のテーマ：'+W.focus.map(k=>WK[k].n).join('・')+'</span>'
-    +(W.why?'<span class="note">ルート選び：'+W.why+'（曲がる交差点 '+W.cnt.turn+'・止まる場所 '+(W.cnt.stop+W.cnt.sig)+'・まっすぐ '+W.cnt.str+'）</span>':'')
-    +'<span class="note">ルート：'+(W.done?(W.goal==='park'?'最後に緑の四角へ駐車できました ✓':'ゴールの線まで走りきりました ✓'):'途中で終了しました')+(W.off?'（ルートから外れた回数 '+W.off+'回）':'')+'</span><ul>';
+  const W=S.W,E=coachEval(),ty=driverType(E);
+  let h='<div class="rep crep"><div class="ty"><small>あなたの運転タイプは…</small><span class="ty-i" aria-hidden="true">'+ty.i+'</span><b class="ty-n">'+ty.n+'</b><p>'+ty.d+'</p></div>'
+    +'<h3>ジャンルごとの評価</h3>'+E.g.map(gaugeHTML).join('')
+    +'<h3>今日のテーマ：'+W.focus.map(k=>WK[k].n).join('・')+'</h3><ul>';
   W.focus.forEach(k=>{
     const r=W.res[k],n=r.ok+r.ng;
     if(n)weakAdd(k,r.ng/n,r.ng?'AIコーチの課題で、うまくいかなかったのが'+r.ng+'回':'');
@@ -325,6 +387,8 @@ function weakReport(){
     h+='<li>'+WK[k].n+'：できた '+r.ok+' / '+n+'回'
       +(n&&a!==null?'<br><small>苦手度 '+(b===null?'はじめて':pct(b))+' → '+pct(a)+(b!==null&&a<b?'　よくなりました！':'')+'</small>':'<br><small>このルートでは、チェックする場面がありませんでした</small>')+'</li>';
   });
+  h+='</ul><span class="note">ルート：'+(W.done?(W.goal==='park'?'最後に緑の四角へ駐車できました ✓':'ゴールの線まで走りきりました ✓'):'途中で終了しました')+(W.off?'（ルートから外れた回数 '+W.off+'回）':'')+'</span>'
+    +(W.why?'<span class="note">ルート選び：'+W.why+'</span>':'');
   weakFromDrive(W.focus);                             // テーマ以外の項目は、ふだんの運転から記録
-  return h+'</ul></div>';
+  return h+'</div>';
 }

@@ -28,7 +28,7 @@ function begin(i,home){
   const fr=isFree(m.k);
   if(m.k==='weak')weakBegin();
   else if(fr){S.px=FD.G[1]-FD.LANE;S.py=FD.G[2]+FD.SP/2;freeBegin()}
-  $('fin').hidden=!fr;$('mm').hidden=!fr;
+  $('fin').hidden=!fr;$('mm').hidden=!fr;$('live').hidden=m.k==='weak';   // AIコーチの練習は★を出さない（結果はゲージで見せる）
   $('mt').textContent=m.n;$('gt').textContent=m.g;$('res').hidden=true;$('lim').hidden=true;$('gear').hidden=!fr;$('game').classList.toggle('freeK',m.k==='free');if(fr)gearUI();setW(0);camTh=0;show(true);
   say(m.k==='weak'?S.F.note:fr?'AIコーチ：準備OK。左側通行で、信号・標識・制限速度を守って街を走ろう。':m.k==='turn'?'交差点が近づいたら、ウインカーと減速を。':'スタート！','');
   if(tutClose)tutClose(true);tutOpen();   // 初めての操作があれば、せつめいを出す（tut.js）
@@ -43,7 +43,9 @@ function finish(ok){
   let got=0;if(n){try{addCoins(n*10);got=n*10}catch(e){console.error(e)}}
   if(n>best[sel]){best[sel]=n;try{localStorage.setItem('dc_best2',JSON.stringify(best))}catch(e){}}
   const R=$('res');R.hidden=false;
-  R.innerHTML=(fr?'<b class="big res-ok">'+(k==='weak'?'AIコーチとの練習おわり':'フリー走行おわり')+'</b><div class="stars">'+stars(n)+'</div>'+wrep+rep.html+(got?'コイン +'+got:'')
+  // AIコーチの練習は★ではなく、運転タイプとジャンルごとのゲージで見せる（coach.js の weakReport）
+  R.innerHTML=(k==='weak'?'<b class="big res-ok">AIコーチとの練習おわり</b>'+wrep+(got?'<p class="note">コイン +'+got+'</p>':'')
+    :fr?'<b class="big res-ok">フリー走行おわり</b><div class="stars">'+stars(n)+'</div>'+rep.html+(got?'コイン +'+got:'')
     :'<b class="big '+(ok?'res-ok':'res-ng')+'">'+(ok?'ミッションクリア！':'ミッション失敗')+'</b><div class="stars">'+stars(n)+'</div>なめらか度 '+Math.round(r*100)+'%　最大コンボ '+S.maxCombo+(got?'<br>コイン +'+got:''))+'<div class="row"><button class="go" id="again">もう一度</button><button class="sub" id="back">'+(fromHome?'ホームへ':'メニューへ')+'</button></div>';
   $('again').onclick=()=>begin(sel,fromHome);$('back').onclick=()=>{show(false);buildList()};
   // AIコーチの今日のメニュー（plan.js）：ステップを進めて、次のステップがあればボタンを出す
