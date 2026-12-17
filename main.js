@@ -21,7 +21,9 @@ const MI=k=>MS.findIndex(m=>m.k===k);
 /* ゲームを出るとき：フリー走行・苦手克服はホームへ、ミッションはミッション一覧へ */
 /* ゲームを出るとき：ホームから始めたもの（フリー走行・AIコーチの今日のメニュー）はホームへ、ミッション一覧から始めたものは一覧へ */
 let fromHome=false;
-function show(g){if(g){hideAll();$('game').hidden=false}else if(fromHome)showHome();else showMenu()}
+function show(g){if(g){hideAll();$('game').hidden=false;return}
+  leaveZoom(fromHome?'home':'menu');   // 拡大されたままなら、もとに戻す（input.js）
+  if(fromHome)showHome();else showMenu()}
 function begin(i,home){
   sel=i;fromHome=!!home||isFree(MS[i].k);const m=MS[i];if(mode==='dev'){wheelZero();sideArm()}   // スタート時の持ち方を「まっすぐ」にする
   S={run:true,v:m.v0,x:0,t:0,good:0,total:0,combo:0,gt:0,maxCombo:0,pa:inp.a,pb:inp.b,jerk:0,scroll:0,curve:0,px:150,py:500,th:0,w:0,off:0};
@@ -82,4 +84,4 @@ function tick(ts){
     fit();render();
   }
 }
-buildList();showHome();requestAnimationFrame(loop);
+buildList();if(BACK==='menu')showMenu();else showHome();requestAnimationFrame(loop);

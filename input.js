@@ -188,6 +188,9 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!isZoomed())e.p
      拡大されたままでも、ゲームはふつうの大きさで見えて、そのまま遊べる
    ・指を離したら、一度だけ自動でもとの大きさに戻してみる（viewport の設定を書きなおす）
    ・「拡大をもとに戻す」ボタンを、見えている範囲の左上に出す。戻らなければ、タップで消せる */
+/* ゲームを出るとき（main.js の show）に拡大されたままなら呼ぶ。もとに戻してみて、だめならページを読みなおす。
+   読みなおすと拡大は消える。最初の画面（紹介・問診）は出さずに、行き先（ホーム・ミッション一覧）をそのまま開く（dc_back。plan.js・main.js） */
+let leaveZoom=()=>false;
 (function(){
   const vv=window.visualViewport,meta=document.querySelector('meta[name=viewport]'),btn=$('unzoom');
   if(!vv||!meta||!btn)return;
@@ -201,6 +204,12 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!isZoomed())e.p
     meta.content=TRY[k];
     setTimeout(()=>{meta.content=BASE;place();setTimeout(()=>unzoom(k+1),150)},80);
   }
+  leaveZoom=where=>{
+    if(!zoomed())return false;
+    unzoom();
+    setTimeout(()=>{if(zoomed()){try{sessionStorage.setItem('dc_back',where)}catch(e){}location.reload()}},600);
+    return true;
+  };
   const MSG='🔍 拡大をもとに戻す',root=document.documentElement;
   let was=false,tried=false,tries=0,gone=false;   // was：前回の確認で拡大中だったか。tried：この拡大で自動の戻しを試したか。gone：ボタンを消したか
   function place(){

@@ -215,4 +215,6 @@ function welcomeOpen(done){
   const go=$('wlgo');go.focus({preventScroll:true});
   go.onclick=()=>{box.classList.add('out');setTimeout(()=>{box.hidden=true;done()},450)};
 }
-if(!prof||ALWAYS_ASK)welcomeOpen(()=>quizOpen(introOpen));else introOpen();
+/* 拡大を消すためにページを読みなおしたとき（input.js の leaveZoom）は、紹介・問診を出さずに行き先を開く */
+let BACK=null;try{BACK=sessionStorage.getItem('dc_back');sessionStorage.removeItem('dc_back')}catch(e){}
+if(BACK){}else if(!prof||ALWAYS_ASK)welcomeOpen(()=>quizOpen(introOpen));else introOpen();
