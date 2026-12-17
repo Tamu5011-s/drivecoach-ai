@@ -1,7 +1,7 @@
 /* 画面の切り替え（メニュー⇔ゲーム）、開始・終了、毎フレームのループ。 */
 /* ファイルがそろっているかの確認（足りないとき、画面の上に知らせます） */
 (function(){
-  const NEED={planDone:'plan.js',stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js',touchTick:'touch.js',hillAt:'hill.js',tutOpen:'tut.js'};
+  const NEED={planDone:'plan.js',stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js',touchTick:'touch.js',hillAt:'hill.js',tutOpen:'tut.js',aiPost:'ai.js'};
   const lack=Object.keys(NEED).filter(k=>new Function('return typeof '+k)()==='undefined').map(k=>NEED[k]);
   if(lack.length){const w=document.createElement('div');w.className='gmsg';w.style.cssText='color:var(--bad);margin:12px';
     w.textContent='足りないファイルがあります：'+[...new Set(lack)].join('、')+'（index.html と同じフォルダに置いてください）';document.body.prepend(w)}
@@ -47,7 +47,7 @@ function finish(ok){
   R.innerHTML=(k==='weak'?'<b class="big res-ok">AIコーチとの練習おわり</b>'+wrep+(got?'<p class="note">コイン +'+got+'</p>':'')
     :fr?'<b class="big res-ok">フリー走行おわり</b><div class="stars">'+stars(n)+'</div>'+rep.html+(got?'コイン +'+got:'')
     :'<b class="big '+(ok?'res-ok':'res-ng')+'">'+(ok?'ミッションクリア！':'ミッション失敗')+'</b><div class="stars">'+stars(n)+'</div>なめらか度 '+Math.round(r*100)+'%　最大コンボ '+S.maxCombo+(got?'<br>コイン +'+got:''))+'<div class="row"><button class="go" id="again">もう一度</button><button class="sub" id="back">'+(fromHome?'ホームへ':'メニューへ')+'</button></div>';
-  if(k==='weak')aiComment();   // AIコーチのコメントを取りに行く（coach.js。中継サーバーがあるときだけ）
+  if(k==='weak')aiAfterResult();   // AIコーチのコメント・質問（ai.js。中継サーバーがあるときだけ）
   $('again').onclick=()=>begin(sel,fromHome);$('back').onclick=()=>{show(false);buildList()};
   // AIコーチの今日のメニュー（plan.js）：ステップを進めて、次のステップがあればボタンを出す
   const nx=planDone(k,sel);

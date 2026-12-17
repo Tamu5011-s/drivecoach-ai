@@ -374,32 +374,13 @@ function driverType(E){
     safe:T('sekkachi','🧲','車間ギリギリのせっかちさん','前の車にくっつきがち。車2〜3台分あけると、あわてずに止まれます。')
   }[k];
 }
-/* ---- AIのコメント（ここだけ本物のAI＝Claude が書く） ----
-   結果の点数と回数を、中継サーバー（ai-worker フォルダ。Cloudflare Worker）に送り、Claude が書いたコメントを受け取って出す。
-   APIキーは中継サーバーにだけあって、このゲームには入っていない。送るのは点数と回数だけ（名前などは送らない）。
-   AI_URL が空のとき・つながらないときは、AIのコメントの欄を出さない（ほかの結果はいつもどおり出る）。
-   中継サーバーを作ったら、そのURL（https://〜.workers.dev）をここに書く。 */
-const AI_URL='';
-const AI_WAIT=15000;   // これ以上待っても返ってこなければ、あきらめる（ミリ秒）
-function aiComment(){
-  const box=$('aic'),W=S.W;if(!box||!W||!W.ai)return;
-  const {E,ty}=W.ai,F=S.F,g={};E.g.forEach(x=>g[x.k]=x.s);
-  const body={ty:ty.k,g,focus:W.focus,done:!!W.done,sec:Math.round(S.total),
-    c:{harsh:F.harsh,sigRun:F.sigRun||0,stopRun:F.stopRun||0,hits:F.hits,noSig:F.noSig,fastTurn:F.fastTurn,turns:F.turns,
-       overSec:Math.round(F.spd),wrongSec:Math.round(F.wrong),tailSec:Math.round(F.tail)}};
-  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),AI_WAIT);
-  const fail=()=>{box.hidden=true};   // うまくいかなければ、欄ごと消す
-  fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:ac.signal})
-    .then(r=>r.ok?r.json():null)
-    .then(j=>{const t=box.querySelector('.aic-t');if(j&&typeof j.comment==='string'&&j.comment&&t)t.textContent=j.comment;else fail()})
-    .catch(fail).finally(()=>clearTimeout(tm));
-}
-/* 終わったときの結果。運転タイプ → AIのコメント → ジャンルごとのゲージ → 今日のテーマの結果（苦手度の前後） */
+/* 終わったときの結果。運転タイプ → AIのコメント・AIへの質問 → ジャンルごとのゲージ → 今日のテーマの結果（苦手度の前後） */
 function weakReport(){
   const W=S.W,E=coachEval(),ty=driverType(E);
-  W.ai={E,ty};   // AIのコメント（aiComment）に渡す
+  W.ai={E,ty};   // AIのコメント・質問（ai.js）に渡す
+  aiHistAdd(E,ty);   // 成長のふり返り（ai.js）のために、今回の点数を記録しておく
   let h='<div class="rep crep"><div class="ty"><small>あなたの運転タイプは…</small><span class="ty-i" aria-hidden="true">'+ty.i+'</span><b class="ty-n">'+ty.n+'</b><p>'+ty.d+'</p></div>'
-    +(AI_URL?'<div class="aic" id="aic" aria-live="polite"><b>🤖 AIコーチのコメント</b><p class="aic-t">コメントを書いています<span class="qdot3"><i>.</i><i>.</i><i>.</i></span></p></div>':'')
+    +aiResultHTML()
     +'<h3>ジャンルごとの評価</h3>'+E.g.map(gaugeHTML).join('')
     +'<h3>今日のテーマ：'+W.focus.map(k=>WK[k].n).join('・')+'</h3><ul>';
   W.focus.forEach(k=>{

@@ -23,6 +23,7 @@ function sync(){
 }
 ['a','b','s'].forEach(k=>ui[k].addEventListener('input',()=>{if(mode==='sim'||k!=='s'){kb=false;inp[k]=ui[k].value/100}}));
 addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('input[type=text],textarea'))return;   // 文字を入力しているあいだ（AIへの質問・問診の自由記入）は、車を動かさない
   const k=e.key.toLowerCase();keys[k]=true;
   if(e.key.startsWith('Arrow'))e.preventDefault();
   if(!$('game').hidden&&typeof shift==='function'&&S.gear){const i=GEARS.indexOf(S.gear);if(k==='z')shift(GEARS[Math.max(0,i-1)]);if(k==='x')shift(GEARS[Math.min(3,i+1)])}

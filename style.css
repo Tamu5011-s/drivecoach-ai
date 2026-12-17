@@ -413,3 +413,28 @@ html.zoomed .stage{touch-action:pinch-zoom}
 .aic[hidden]{display:none}
 .rep .aic b{display:block;font-size:.85rem;text-align:left;color:#0b5cad;margin-bottom:4px}
 .aic p{margin:0;font-size:.9rem;line-height:1.6}
+/* 問診の自由記入（plan.js）。iPhone は16pxより小さい入力欄にさわると拡大してしまうので、文字は16px */
+.qtxt{display:flex;flex-direction:column;gap:4px;flex:1;justify-content:center}
+.qtxt textarea{font:inherit;font-size:16px;line-height:1.5;color:#fff;padding:12px 14px;border-radius:18px;resize:none;
+  border:1.5px solid rgba(190,225,255,.6);background:rgba(255,255,255,.12);box-shadow:0 0 18px rgba(120,190,255,.25);outline:none}
+.qtxt textarea::placeholder{color:rgba(255,255,255,.5)}
+.qtxt textarea:focus{border-color:#fff;box-shadow:0 0 0 3px rgba(150,210,255,.35),0 0 24px rgba(150,215,255,.6)}
+.qtxt small{align-self:flex-end;color:rgba(255,255,255,.6);font-size:.75rem}
+/* ホームのカード：自由記入をAIがどう読んだか・成長のふり返り（ai.js） */
+.hc-memo{margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:.85rem;line-height:1.5}
+.hc-memo small{color:var(--sub)}
+.air{margin:8px 0}
+.air button{width:100%}
+.air-t{margin:0;padding:10px 12px;border-radius:12px;background:#eaf4ff;border:1.5px solid #b9d9fb;color:#14314f;font-size:.88rem;line-height:1.6}
+.air-t::before{content:"📈 AIコーチのふり返り";display:block;font-weight:700;font-size:.82rem;color:#0b5cad;margin-bottom:4px}
+/* 結果画面：AIコーチに質問（ai.js） */
+.aiq{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--bg);border:1.5px solid var(--line);text-align:left}
+.rep .aiq b{display:block;font-size:.85rem;text-align:left;color:var(--blue);margin-bottom:6px}
+.aiq-log{display:flex;flex-direction:column;gap:6px}
+.aiq-log p{margin:0;padding:7px 10px;border-radius:12px;font-size:.85rem;line-height:1.5;max-width:88%}
+.aiq-q{align-self:flex-end;background:var(--blue);color:var(--onblue);border-bottom-right-radius:4px}
+.aiq-a{align-self:flex-start;background:#eaf4ff;color:#14314f;border-bottom-left-radius:4px}
+.aiq-f{display:flex;gap:6px;margin-top:8px}
+.aiq-f input{flex:1;min-width:0;font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink)}
+.aiq-f .go{padding:8px 14px}
+.rep .aiq-n{display:block;margin-top:4px;font-size:.75rem}

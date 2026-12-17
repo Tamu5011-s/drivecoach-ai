@@ -17,6 +17,8 @@ const QS=[
   {k:'lic',q:'免許を取ってから、どれくらい？',a:['運転したことがない（免許もまだ）','まだ持っていない（教習中）','1年未満','1〜3年','3年以上']},
   {k:'last',q:'最後に車を運転したのは？',skip:a=>a.lic===0,a:['1か月以内','1年以内','1年以上前','免許を取ってから、ほとんど運転していない']},
   {k:'fear',q:'運転で、怖い・不安な場面は？',sub:'いくつ選んでもOK',multi:true},
+  // 自由記入：AIコーチ（ai.js）が読んで、どの苦手に当たるかを判断する。中継サーバーがないときは聞かない
+  {k:'memo',q:'ほかに、運転で不安なことはある？',sub:'自由に書いてね（なくてもOK・'+AI_MEMO_LEN+'字まで）。AIが読んで、練習メニューに入れます',text:true,skip:()=>!AI_URL},
   {k:'anx',q:'運転することへの不安は、どれくらい？',a:['😣 とても不安','😟 不安','😐 少し不安','🙂 あまり不安はない','😄 平気']}
 ];
 let prof=null;
@@ -29,56 +31,70 @@ const gapWord=()=>never()?'はじめての運転':prof.lic===1?'教習中':'久�
 /* 問診の画面：まん中の光る丸（AIコーチ）が質問して、まわりに答えの吹き出しがふわふわ浮かぶ。
    吹き出しを選んで「AIに伝える」で次へ。最後は「分析する」→ AIコーチが分析する演出 → メニューができる */
 function quizOpen(done){
-  const box=$('qz'),card=box.querySelector('.qcard'),ans=prof?{lic:prof.lic,last:prof.last,fear:prof.fear.slice(),anx:prof.anx}:{fear:[]};
+  const box=$('qz'),card=box.querySelector('.qcard'),ans=prof?{lic:prof.lic,last:prof.last,fear:prof.fear.slice(),anx:prof.anx,memo:prof.memo||''}:{fear:[],memo:''};
   let i=0;
   const orb='<div class="qorb" aria-hidden="true"><i></i><i></i>'+ICON_WHEEL+'</div>';
   const steps=()=>QS.filter(q=>!(q.skip&&q.skip(ans))),pos=()=>steps().indexOf(QS[i]);
   function draw(){
     const Q=QS[i],n=steps().length,last=i===QS.length-1;
-    const opts=Q.multi?Object.keys(FEAR).map(k=>[k,FEAR[k],ans.fear.includes(k)]):Q.a.map((t,v)=>[v,t,ans[Q.k]===v]);
+    const opts=Q.text?[]:Q.multi?Object.keys(FEAR).map(k=>[k,FEAR[k],ans.fear.includes(k)]):Q.a.map((t,v)=>[v,t,ans[Q.k]===v]);
     let h='<div class="qtop"><button class="qback">'+(i?'← もどる':'')+'</button>'
       +'<div class="qdots" aria-label="質問 '+(pos()+1)+' / '+n+'">'+Array.from({length:n},(_,j)=>'<i class="'+(j<pos()?'on':j===pos()?'now':'')+'"></i>').join('')+'</div>'
       +'<button class="qskip">あとで ✕</button></div>'
       +'<div class="qcoach">'+orb+'<p class="qsay" id="qz-h">'+Q.q+'</p>'+(Q.sub?'<p class="qsub">'+Q.sub+'</p>':'')+'</div>'
-      +'<div class="qbubs'+(opts.length%2?' odd':'')+'">'
+      +(Q.text?'<div class="qtxt"><textarea maxlength="'+AI_MEMO_LEN+'" rows="3" placeholder="例：雨の日の合流がこわい／バックで駐車するとあせる" aria-label="運転で不安なこと（自由記入）">'+esc(ans.memo)+'</textarea><small class="qtxt-n"></small></div><button class="qgo"></button>':'')
+      +(Q.text?'':'<div class="qbubs'+(opts.length%2?' odd':'')+'">'
       +opts.map((o,j)=>'<button class="qb" data-v="'+o[0]+'" aria-pressed="'+o[2]+'" style="--j:'+j+'"><span aria-hidden="true">✦</span>'+o[1]+'</button>').join('')
-      +'</div><button class="qgo"></button>';
+      +'</div><button class="qgo"></button>');
     card.innerHTML=h;
     const go=card.querySelector('.qgo');
     function upd(){   // 選んだ吹き出しの見た目と、下のボタンの文字・押せるかどうか
       card.querySelectorAll('.qb').forEach(b=>b.setAttribute('aria-pressed',Q.multi?ans.fear.includes(b.dataset.v):ans[Q.k]===+b.dataset.v));
-      const has=Q.multi||ans[Q.k]!=null;
+      const has=Q.multi||Q.text||ans[Q.k]!=null;
       go.disabled=!has;
-      go.textContent=last?'🔍 分析する':Q.multi&&!ans.fear.length?'とくにない':'AIに伝える';
+      go.textContent=last?'🔍 分析する':(Q.multi&&!ans.fear.length)||(Q.text&&!ans.memo.trim())?'とくにない':'AIに伝える';
+      const tn=card.querySelector('.qtxt-n');if(tn)tn.textContent=ans.memo.length+' / '+AI_MEMO_LEN;
     }
     card.querySelectorAll('.qb').forEach(b=>b.onclick=()=>{
       if(Q.multi){const v=b.dataset.v,j=ans.fear.indexOf(v);if(j<0)ans.fear.push(v);else ans.fear.splice(j,1)}
       else ans[Q.k]=+b.dataset.v;
       upd();
     });
+    const ta=card.querySelector('.qtxt textarea');if(ta)ta.oninput=()=>{ans.memo=ta.value;upd()};
     go.onclick=next;upd();
     card.querySelector('.qback').onclick=()=>{if(i){i--;if(QS[i].skip&&QS[i].skip(ans))i--;draw()}};
     card.querySelector('.qskip').onclick=close;
-    const f=card.querySelector('.qb[aria-pressed=true]')||card.querySelector('.qb');if(f)f.focus({preventScroll:true});
+    const f=ta||card.querySelector('.qb[aria-pressed=true]')||card.querySelector('.qb');if(f)f.focus({preventScroll:true});
   }
   function next(){
-    if(i<QS.length-1){i++;if(QS[i].skip&&QS[i].skip(ans)){ans[QS[i].k]=3;i++}draw();return}   // 運転したことがない人には「最後に運転したのは？」を聞かない
-    prof={v:2,lic:ans.lic,last:ans.last,fear:ans.fear,anx:ans.anx,at:Date.now()};
+    if(i<QS.length-1){i++;if(QS[i].skip&&QS[i].skip(ans)){if(QS[i].k==='last')ans.last=3;i++}draw();return}   // 運転したことがない人には「最後に運転したのは？」を聞かない
+    const prev=prof;
+    prof={v:2,lic:ans.lic,last:ans.last,fear:ans.fear,anx:ans.anx,memo:(ans.memo||'').trim().slice(0,AI_MEMO_LEN),at:Date.now()};
+    if(prev&&prev.memo===prof.memo&&prev.aiFear){prof.aiFear=prev.aiFear;prof.aiReply=prev.aiReply}   // 自由記入が前と同じなら、AIにもう一度は聞かない
     try{localStorage.setItem('dc_prof',JSON.stringify(prof))}catch(e){}
     plan=null;try{localStorage.removeItem('dc_plan')}catch(e){}   // 答えが変わったので、メニューを組み直す
     analyze();
   }
-  /* AIコーチが分析する演出 → 「メニューができました」 → 閉じる */
+  /* AIコーチが分析する演出 → 「メニューができました」 → 閉じる。
+     自由記入があれば、そのあいだに AI（ai.js の aiFear）が読んで、当てはまる苦手を「怖い場面」に足す */
   function analyze(){
     card.innerHTML='<div class="qan">'+orb+'<p class="qsay" id="qz-h">AIコーチが分析中<span class="qdot3"><i>.</i><i>.</i><i>.</i></span></p>'
       +'<p class="qsub">あなたの答えから、今日の練習メニューを作っています</p></div>';
     card.classList.add('busy');
-    setTimeout(()=>{
-      card.querySelector('.qsay').textContent='メニューができました！';
-      card.querySelector('.qsub').textContent='ホームのカードで、今日の練習を見てみよう';
-      card.classList.add('ready');box.classList.add('ready');   // ハンドルと一緒に、背景も緑に
-    },1800);
-    setTimeout(close,3000);
+    const t0=Date.now();
+    (prof.aiFear?Promise.resolve({fears:prof.aiFear,reply:prof.aiReply}):aiFear(prof.memo)).then(r=>{
+      if(r){
+        const add=r.fears.filter(k=>!prof.fear.includes(k));
+        prof.fear=prof.fear.concat(add);prof.aiFear=r.fears;prof.aiReply=r.reply||'';
+        try{localStorage.setItem('dc_prof',JSON.stringify(prof))}catch(e){}
+      }else{delete prof.aiFear;delete prof.aiReply}
+      setTimeout(()=>{   // 演出は、少なくとも1.8秒は見せる
+        card.querySelector('.qsay').textContent='メニューができました！';
+        card.querySelector('.qsub').textContent=r&&r.reply?'🤖 '+r.reply:'ホームのカードで、今日の練習を見てみよう';
+        card.classList.add('ready');box.classList.add('ready');   // ハンドルと一緒に、背景も緑に
+        setTimeout(close,r&&r.reply?3200:1200);                  // AIの一言があれば、読めるように長めに出す
+      },Math.max(0,1800-(Date.now()-t0)));
+    });
   }
   function close(){box.classList.add('out');setTimeout(()=>{box.hidden=true;box.classList.remove('out');card.classList.remove('busy','ready');box.classList.remove('ready');weakHome();if(done)done()},400)}
   box.hidden=false;draw();
@@ -171,15 +187,18 @@ function weakHome(){
   if(!plan)makePlan();
   const k=plan.theme,w=weak[k],st=steps(),n=plan.done.indexOf(false),ins=insights(k);
   let h='<h2 class="hc-t">今日は「'+WK[k].n+'」<br>を練習しよう</h2><p class="hc-r">'+reason(k)+'</p>';
+  // 問診の自由記入を、AIコーチがどう読んだか（ai.js）
+  if(prof.memo&&prof.aiFear)h+='<p class="hc-memo">📝 「'+esc(prof.memo)+'」<br><small>'+(prof.aiFear.length?'→ AIコーチが「'+prof.aiFear.map(x=>FEAR[x]).join('」「')+'」の練習に入れました':'→ AIコーチが読みました')+'</small></p>';
   if(ins.length)h+='<ul class="hc-ins">'+ins.map(t=>'<li>💡 '+t+'</li>').join('')+'</ul>';
   h+='<ol class="hc-steps">'+st.map((s,j)=>'<li class="'+(plan.done[j]?'done':j===n?'now':'')+'"><b>'+(plan.done[j]?'✓':j+1)+'</b><span>'+s.t+'<small>'+s.d+'</small></span></li>').join('')+'</ol>';
   h+=n<0?'<p class="hc-fin">🎉 今日のメニュー完了！おつかれさまでした。</p><button class="go hc-go" id="hcgo">もう一度、街で練習する</button>'
         :'<button class="go hc-go" id="hcgo">'+(plan.done.some(x=>x)?'つづける：':'練習を始める')+(plan.done.some(x=>x)?st[n].t:'')+'</button>';
   h+='<p class="hc-st">'+(w?'今の'+WK[k].n+' <span class="stars">'+stars(level(w.v))+'</span> '+trend(w):'まだ記録がありません。走ると、ここに結果が出ます')+'</p>';
+  h+=aiReviewHTML();   // AIコーチの成長のふり返り（ai.js。記録が3回分たまったら）
   h+='<button class="hc-redo" id="hcredo">質問に答えなおす</button>';
   el.innerHTML=h;
   $('hcgo').onclick=n<0?()=>begin(MI('weak')):st[n].go;
-  $('hcredo').onclick=quizOpen;
+  $('hcredo').onclick=quizOpen;aiReviewBind();
 }
 /* 「操作方法：〜」の表示を、今の操作に合わせる */
 function modeLabel(){const b=document.querySelector('.hmode [aria-pressed=true]');if(b&&$('hmodecur'))$('hmodecur').textContent=b.textContent}
