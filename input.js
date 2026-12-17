@@ -199,13 +199,23 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!isZoomed())e.p
     setTimeout(()=>{meta.content=BASE;place();setTimeout(()=>unzoom(k+1),150)},80);
   }
   const MSG='🔍 拡大をもとに戻す';
+  let tries=0;   // ボタンを押した回数（2回目からは、読みこみなおして戻す）
   function place(){   // ボタンを、今見えている範囲の左上に、拡大されても同じ大きさで出す
-    const z=zoomed();if(btn.hidden===z){btn.hidden=!z;if(!z)btn.textContent=MSG}   // 変わったときだけ書きかえる（0.5秒ごとの確認を軽くする）
+    const z=zoomed();
+    if(btn.hidden===z){   // 変わったときだけ書きかえる（0.5秒ごとの確認を軽くする）
+      btn.hidden=!z;if(!z){btn.textContent=MSG;tries=0}
+      /* 拡大中は html.zoomed：ゲーム画面でもピンチと2回タップが効くようにする（style.css）。
+         ふだんのゲーム画面は、ペダルやハンドルを指で動かすためにピンチなどを止めていて、それでは小さくできないため */
+      document.documentElement.classList.toggle('zoomed',z);
+    }
     if(z)btn.style.transform='translate('+vv.offsetLeft+'px,'+vv.offsetTop+'px) scale('+(1/vv.scale)+')';
   }
   vv.addEventListener('resize',place);vv.addEventListener('scroll',place);
   setInterval(place,500);   // 拡大の知らせが来ない端末でも、ボタンが出るように0.5秒ごとにも確かめる
   document.addEventListener('touchend',e=>{if(!e.touches.length)setTimeout(unzoom,120)},{passive:true});
-  // それでも戻らないとき：拡大中はピンチと2回タップを止めないようにしたので、指で戻せる
-  btn.addEventListener('click',()=>{unzoom();setTimeout(()=>{if(zoomed())btn.textContent='2本の指でつまんで小さくするか、画面をすばやく2回タップしてね'},900)});
+  btn.addEventListener('click',()=>{
+    if(tries++){location.reload();return}   // 2回目：ページを読みこみなおす（いちばん確実に戻る）
+    unzoom();
+    setTimeout(()=>{if(zoomed())btn.textContent='2本の指でつまんで小さくしてね。戻らないときは、もう一度ここを押すと読みこみなおします'},900);
+  });
 })();
