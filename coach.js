@@ -119,7 +119,8 @@ function rtCount(route){
   return c;
 }
 /* ルートを走るのにかかる、だいたいの時間（秒）。区間1つ約15秒、曲がる・止まるところで少し足す */
-const RT_SEC=190;   // ねらう長さ（秒）。ゴールまで3分くらい
+const RT_SEC=100;   // ねらう長さ（秒）。ゴールまで1分半くらい（長いと間延びするので短め。もっと長くしたいときは数字を大きく）
+const RT_MIN=4;     // ルートの交差点の数の最低（少なすぎると、課題がほとんどなくなる）
 const rtSec=c=>15+c.len*15+c.turn*6+c.stop*5+c.sig*4;
 /* 苦手の項目ごとに、ルートのどこを多くしたいか */
 const RT_WANT={
@@ -137,7 +138,7 @@ function rtMake(focus){
   WK_KEYS.forEach(k=>wt[k]=focus.includes(k)?1+(weak[k]?weak[k].v:.5):.1);   // 苦手度が高いほど重く
   let best=null;
   for(let t=0;t<400;t++){
-    const r=[[1,2]];let prev=[1,3];const steps=4+Math.floor(Math.random()*6);
+    const r=[[1,2]];let prev=[1,3];const steps=2+Math.floor(Math.random()*5);   // 寄り道の数（短いルートを作りやすく）
     for(let s=0;s<steps;s++){
       const n=r[r.length-1],nb=DIRS.map(([a,b])=>[n[0]+a,n[1]+b]).filter(m=>m[0]>=0&&m[1]>=0&&m[0]<N&&m[1]<N&&!vEq(m,prev));
       const m=nb[Math.floor(Math.random()*nb.length)];prev=n;r.push(m);
@@ -145,11 +146,11 @@ function rtMake(focus){
     const tail=rtPath(r[r.length-1],prev);
     if(tail.length<2&&!vEq(tail[0],RT_GOAL))continue;
     const route=r.concat(tail.slice(1));
-    if(!vEq(route[route.length-1],RT_GOAL)||route.length<5)continue;
+    if(!vEq(route[route.length-1],RT_GOAL)||route.length<RT_MIN)continue;
     const c=rtCount(route),sec=rtSec(c);
     if(sec>RT_SEC+15)continue;                           // 長すぎるルートは使わない
     let sc=WK_KEYS.reduce((a,k)=>a+wt[k]*RT_WANT[k](c),0)/route.length*10;   // 交差点1つあたりの濃さ
-    sc-=Math.abs(sec-RT_SEC)/10;                         // 3分くらいになるように
+    sc-=Math.abs(sec-RT_SEC)/10;                         // ねらう長さ（RT_SEC）に近いほどよい
     if(route.join(';')===last)sc-=3;                    // 前回とまったく同じ道は、なるべくさける
     sc+=Math.random()*.8;
     if(!best||sc>best.sc)best={route,sc,c};
