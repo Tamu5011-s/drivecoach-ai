@@ -40,8 +40,18 @@ function pedal(el,key,start){
 }
 const drawPa=pedal($('pa'),'a',PEDAL_A0),drawPb=pedal($('pb'),'b',PEDAL_B0);
 
-/* ---- ウインカー（ゲーム画面の上と同じはたらき） ---- */
-$('twl').onclick=()=>$('wl').click();$('twr').onclick=()=>$('wr').click();
+/* ---- ウインカー（ゲーム画面の上と同じはたらき） ----
+   iPhone などは、別の指（ペダル）で画面をさわっているあいだ「クリック」が起きない。
+   だから、指がふれた瞬間（pointerdown）に切りかえる。そのあとに来るクリックは、二重にならないように無視する。
+   マウス・キーボードで押したときは、いつもどおりクリックで切りかえる */
+[['twl','wl'],['twr','wr']].forEach(([t,w])=>{
+  const b=$(t);let skip=false;
+  b.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse')return;
+    e.preventDefault();$(w).click();skip=true;
+  });
+  b.addEventListener('click',()=>{if(skip){skip=false;return}$(w).click()});
+});
 
 /* ---- 画面のハンドル（センサーを使わないとき、指で回す） ---- */
 const WH=$('wh'),WH_TURN=Math.PI*.75;   // 135°回すとハンドルいっぱい
