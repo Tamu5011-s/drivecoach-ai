@@ -123,7 +123,7 @@ function railAt(i,side){
 })();
 
 /* ---- 頂上の駐車場：前向き駐車（車の頭を西に向けて、白線の枠に入れる） ---- */
-const LOTS=[];   // 駐車スペース {x,z,th}
+const LOTS=[];   // 駐車スペース {x,z,th,y（高さ）,park（街の駐車場なら、その駐車場）}。街の駐車場の分は parking.js が足す
 const PARKED=[]; // とまっている車（当たり判定用）
 let lotGoal=null;
 (function buildLot(){
@@ -132,7 +132,7 @@ let lotGoal=null;
   const x0=L.x0+10,n=3,W=HL.SPW,D=HL.SPD,z0=cz-n*W/2;
   box(3,.3,n*W,M_LINE,x0,L.y+.7,cz,gF);                   // 奥の線
   for(let k=0;k<=n;k++)box(D,.3,3,M_LINE,x0+D/2,L.y+.7,z0+k*W,gF);   // 区切りの線
-  for(let k=0;k<n;k++)LOTS.push({x:x0+D/2+4,z:z0+W/2+k*W,th:-Math.PI/2});
+  for(let k=0;k<n;k++)LOTS.push({x:x0+D/2+4,z:z0+W/2+k*W,th:-Math.PI/2,y:L.y});
   // 西・南・北のふちに柵（東は道につながる入口）
   box(2,8,d,M_RAIL,L.x0+1,L.y+4,cz,gF);box(w,8,2,M_RAIL,cx,L.y+4,L.z0+1,gF);box(w,8,2,M_RAIL,cx,L.y+4,L.z1-1,gF);
   // 「P」の看板
@@ -142,27 +142,30 @@ let lotGoal=null;
 })();
 const M_PGOAL=new THREE.MeshBasicMaterial({color:0x2ecc71,transparent:true,opacity:.45});
 const lotMark=box(HL.SPD-8,.6,HL.SPW-8,M_PGOAL,0,0,0,gF);lotMark.visible=false;
-/* 駐車場をリセット：1台をとめて、あいているところから目標を1つ選ぶ */
+/* 駐車場をリセット：あいている枠のいくつかに車をとめて、残りから目標を1つ選ぶ（街の駐車場も入れて） */
 function lotReset(){
   PARKED.forEach(o=>gF.remove(o.g));PARKED.length=0;
-  const idx=LOTS.map((_,k)=>k).sort(()=>Math.random()-.5);
-  idx.slice(0,1).forEach(k=>{
+  const idx=LOTS.map((_,k)=>k).sort(()=>Math.random()-.5),nP=Math.max(1,Math.round(LOTS.length*.35));
+  idx.slice(0,nP).forEach(k=>{
     const s=LOTS[k],def=CARS[Math.floor(Math.random()*CARS.length)],g=new THREE.Group();
-    def.build(g,{'-1':[],'1':[]});g.position.set(s.x,HL.LOT.y+.6,s.z);g.rotation.y=-s.th;gF.add(g);
-    PARKED.push({g,x:s.x,z:s.z,th:s.th,...carDim(def)});
+    def.build(g,{'-1':[],'1':[]});g.position.set(s.x,s.y+.6,s.z);g.rotation.y=-s.th;gF.add(g);
+    PARKED.push({g,x:s.x,z:s.z,th:s.th,s,...carDim(def)});
   });
-  lotPick(idx.slice(1));
+  lotPick(idx.slice(nP));
 }
-function lotPick(free){
-  lotGoal=LOTS[free[Math.floor(Math.random()*free.length)]];
-  lotMark.position.set(lotGoal.x,HL.LOT.y+.75,lotGoal.z);lotMark.visible=true;
+function lotPick(free){lotSet(LOTS[free[Math.floor(Math.random()*free.length)]])}
+/* 目標の枠を s にする（とまっている車があれば、どかす。AIコーチの練習のゴールにも使う） */
+function lotSet(s){
+  for(let k=PARKED.length-1;k>=0;k--)if(PARKED[k].s===s){gF.remove(PARKED[k].g);PARKED.splice(k,1)}
+  lotGoal=s;lotMark.position.set(s.x,s.y+.75,s.z);lotMark.rotation.y=-s.th-Math.PI/2;lotMark.visible=true;
 }
 /* 目標の枠にきれいに入っているか（中心のずれと、向きのずれ） */
 function lotIn(){
   if(!lotGoal)return false;
   const g=lotGoal,dx=S.px-g.x,dz=S.py-g.z;
   const e=Math.abs(wrapA(S.th-g.th));   // 前向き（e≈0）でも、バック駐車（e≈π）でもOK
-  return Math.abs(dx)<14&&Math.abs(dz)<10&&(e<.22||e>Math.PI-.22);
+  const al=dx*Math.sin(g.th)-dz*Math.cos(g.th),lat=dx*Math.cos(g.th)+dz*Math.sin(g.th);   // 枠の奥行きの向き・横の向きのずれ（どの向きの枠でも）
+  return Math.abs(al)<14&&Math.abs(lat)<10&&(e<.22||e>Math.PI-.22);
 }
 /* 山道で、この先（約100先）どれだけ道が曲がっているか（ラジアン）。th は車の向き */
 function hillTurnAhead(h,th){

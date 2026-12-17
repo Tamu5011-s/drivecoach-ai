@@ -71,14 +71,11 @@ function weakFromMission(k,ok,n){
    これから走る道は、道路の上に薄い緑の線で出す（rtLine）。 */
 const RT_NODES=[[1,2],[1,1],[2,1],[2,0],[3,0],[3,1],[3,2],[3,3],[2,3],[1,3]];   // 通る交差点（FD.G の番号）
 const RT_GOAL=[1,3],RT_GOAL_FROM=[1,2];   // 最後は (1,3) を北へ出て、スタートの位置がゴール（(1,2) から来たら Uターンになるので、そのルートは使わない）
-const RT_END_Z=()=>FD.G[2]+FD.SP/2;
-/* ゴールは2種類。苦手に合わせて選ぶ（rtGoalKind）
-   pass：スタートの位置の線を通過したらゴール
-   park：道路の左はしの緑の四角に、まっすぐ止めたらゴール（駐車やペダルが苦手な人向け） */
-const PARK_X=()=>FD.G[1]-36,PARK_W=36,PARK_L=66;   // 四角のまん中（車線より少し左はし寄り）・幅・長さ
+/* ゴールは、スタート地点の左（西）の駐車場（FD.PARKS の0番目。parking.js）。ゴールは2種類で、苦手に合わせて選ぶ（rtGoalKind）
+   pass：駐車場に入って止まったらゴール（どこに止めてもOK）
+   park：駐車場の緑の枠に、まっすぐ止めたらゴール（駐車やペダルが苦手な人向け。前向きでもバックでもOK） */
+const RT_PARK=()=>FD.PARKS[0];
 function rtGoalKind(focus){return (prof&&prof.fear.includes('park'))||focus.includes('pedal')?'park':'pass'}
-/* 緑の四角に、まっすぐ止まっているか（前向き） */
-const parkIn=()=>Math.abs(S.px-PARK_X())<13&&Math.abs(S.py-RT_END_Z())<21&&Math.abs(wrapA(S.th))<.3;
 const UNIT_M=6.48;   // 街の長さ → メートル（車の速さ km/h と同じものさし）
 const vSub=(a,b)=>[Math.sign(a[0]-b[0]),Math.sign(a[1]-b[1])];
 const vEq=(a,b)=>a[0]===b[0]&&a[1]===b[1];
@@ -184,19 +181,16 @@ function rtLine(){
     pts.push(B);
   }
   const toGoal=vEq(W.route[W.route.length-1],RT_GOAL);
-  if(toGoal)pts.push([G[1]-LN,W.goal==='park'?RT_END_Z()+PARK_L/2+4:RT_END_Z()]);
+  if(toGoal&&W.gs){                                  // 最後：左の駐車場に入って、ゴールの枠まで（ゆるいカーブ）
+    const g=W.gs,x=G[1]-LN,A=[x,g.z+90],C=[x,g.z],B=[RT_PARK().x1-60,g.z];
+    pts.push(A);for(let t=1;t<8;t++){const u=t/8,a=(1-u)*(1-u),b=2*u*(1-u),c=u*u;pts.push([A[0]*a+C[0]*b+B[0]*c,A[1]*a+C[1]*b+B[1]*c])}
+    pts.push(B,[g.x+20,g.z]);
+  }
   for(let k=0;k<pts.length-1;k++){
     const [x0,z0]=pts[k],[x1,z1]=pts[k+1],L=Math.hypot(x1-x0,z1-z0);if(L<.5)continue;
     const m=new THREE.Mesh(new THREE.BoxGeometry(16,.1,L+(L>30?0:2)),M_GUIDE);
     m.position.set((x0+x1)/2,.64,(z0+z1)/2);m.rotation.y=Math.atan2(x1-x0,z1-z0);gR.add(m);
   }
-  if(!toGoal)return;
-  const M2=new THREE.MeshBasicMaterial({color:0x6dff9b,transparent:true,opacity:.8,depthWrite:false});
-  if(W.goal==='park'){                                 // 駐車のゴール：緑の四角（中はうすく、ふちは濃く）
-    const x=PARK_X(),z=RT_END_Z(),add=(w,d,dx,dz,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,.1,d),m);b.position.set(x+dx,.7,z+dz);gR.add(b)};
-    add(PARK_W,PARK_L,0,0,new THREE.MeshBasicMaterial({color:0x6dff9b,transparent:true,opacity:.35,depthWrite:false}));
-    add(PARK_W+4,3,0,-PARK_L/2,M2);add(PARK_W+4,3,0,PARK_L/2,M2);add(3,PARK_L,-PARK_W/2,0,M2);add(3,PARK_L,PARK_W/2,0,M2);
-  }else{const g=new THREE.Mesh(new THREE.BoxGeometry(60,.1,8),M2);g.position.set(G[1]-LN,.66,RT_END_Z());gR.add(g)}   // 通過のゴール：線
 }
 const myHead=()=>Math.abs(Math.sin(S.th))>Math.abs(Math.cos(S.th))?[Math.sign(Math.sin(S.th)),0]:[0,Math.sign(-Math.cos(S.th))];
 
@@ -210,11 +204,12 @@ function weakBegin(){
   WK_KEYS.forEach(k=>S.W.all[k]={ok:0,ng:0});        // 結果のゲージ用：テーマ以外の課題の結果も数えておく
   S.px=FD.G[1]-FD.LANE;S.py=FD.G[2]+FD.SP/2;
   freeBegin(focus.includes('dist')?14:FD.NPC);       // 車間が苦手なら、まわりの車を多くする
+  S.W.gs=parkFree(RT_PARK());lotSet(S.W.gs);          // ゴールの駐車場の、あいている枠を1つ緑にする（parking.js・hill.js）
   legStart();S.W.st={h0:S.F.harsh};                  // 最初の発進もチェック
   const names=focus.map(k=>'「'+WK[k].n+'」').join('と');
   const top=focus.slice().sort((a,b)=>(weak[b]?weak[b].v:0)-(weak[a]?weak[a].v:0))[0];
   S.W.why=RT_WHY[top]?'「'+WK[top].n+'」の練習に、'+RT_WHY[top]+'ルートを選びました':'';
-  coachNote('AIコーチ：'+(S.W.why?S.W.why+'。':'今日は決まったルートを走ります。')+'道路の緑の線にそって走り、'+(S.W.goal==='park'?'最後は緑の四角に駐車しよう':'ゴールの線を通過しよう')+'。テーマは'+names+'！',true);
+  coachNote('AIコーチ：'+(S.W.why?S.W.why+'。':'今日は決まったルートを走ります。')+'道路の緑の線にそって走り、'+(S.W.goal==='park'?'最後はスタート地点の横の駐車場で、緑の枠に駐車しよう':'最後はスタート地点の横の駐車場に入って止まろう')+'。テーマは'+names+'！',true);
   S.F.noteT=6;rtLineKey='';
 }
 function legStart(){const F=S.F;S.W.leg={t:0,d:0,lane:0,mid:0,spd:0,near:0,tail0:F.tail,hits0:F.hits}}
@@ -273,7 +268,7 @@ function stepW(dt){
     const fx=Math.sin(S.th),fz=-Math.cos(S.th);
     const lead=npcs.some(n=>{const rx=n.x-S.px,rz=n.z-S.py,al=rx*fx+rz*fz,lt=Math.abs(rx*fz-rz*fx);return al>0&&al<150&&lt<24&&Math.cos(n.th-S.th)>.7});
     if(lead&&S.v>5)W.leg.near+=dt;
-    if(!lead&&!R.hill&&!R.lot&&W.leg.d>40&&cn&&cn.al>FD.HALF+120&&!(W.goal==='park'&&W.k>=W.route.length)){W.leg.mid+=dt;W.midT+=dt;if(S.v<F.lim-12)W.slowT+=dt;if(S.v>=F.lim-8&&S.v<=F.lim+1)W.leg.spd+=dt}
+    if(!lead&&!R.hill&&!R.lot&&W.leg.d>40&&cn&&cn.al>FD.HALF+120&&W.k<W.route.length){W.leg.mid+=dt;W.midT+=dt;if(S.v<F.lim-12)W.slowT+=dt;if(S.v>=F.lim-8&&S.v<=F.lim+1)W.leg.spd+=dt}
   }
   // 止まるところ（赤・黄信号、「止まれ」）に近づいた：なめらかに止まれるか
   if(cn&&!R.inX&&cn.al<FD.HALF+180){
@@ -287,14 +282,14 @@ function stepW(dt){
   // 止まったところからの発進
   if(W.st&&S.v>=20){rtRes('pedal',F.harsh===W.st.h0);W.st=null}
   if(!W.st&&S.v<.3&&S.gear==='D'&&!R.inX)W.st={h0:F.harsh};
-  // ゴール：最後の交差点を出て、スタートの位置まで来た
+  // ゴール：最後の交差点を出て、左の駐車場（RT_PARK）に入って止まる
   let done=null;
   const last=W.k>=W.route.length&&vEq(W.route[W.route.length-1],RT_GOAL)&&!R.inX&&S.py>FD.G[2];
-  if(W.goal==='park'){   // 緑の四角に、まっすぐ止めて1秒（P に入れなくてもOK）
-    if(last&&parkIn()&&Math.abs(S.v)<1)W.parkT+=dt;else W.parkT=0;
-    if(W.parkT>1){legEnd();W.done=true;coachNote('AIコーチ：ゴール！緑の四角に、まっすぐ駐車できました。',true);done=true}
-  }else if(last&&Math.abs(S.px-(FD.G[1]-FD.LANE))<70&&S.py<=RT_END_Z()){
-    legEnd();W.done=true;coachNote('AIコーチ：ゴール！ルートを走りきりました。',true);done=true;
+  const PK=RT_PARK(),inP=last&&R.park===PK;
+  if(inP&&Math.abs(S.v)<1&&(W.goal!=='park'||lotIn()))W.parkT+=dt;else W.parkT=0;   // 止まって1秒（P に入れなくてもOK）
+  if(W.parkT>1){
+    legEnd();W.done=true;done=true;
+    coachNote(W.goal==='park'?'AIコーチ：ゴール！緑の枠に、まっすぐ駐車できました。':'AIコーチ：ゴール！駐車場に到着。ルートを走りきりました。',true);
   }
   // 画面の上：道案内と、今日のテーマ
   let nav;
@@ -303,12 +298,15 @@ function stepW(dt){
     const l=rtLeg(W,nk),t=W.route[nk],d=cn&&cn.i===t[0]&&cn.j===t[1]?Math.max(0,cn.al-FD.HALF):null;
     nav='🧭 次の交差点を'+rtWord(l)+(d!==null?'（あと'+Math.round(d/UNIT_M)+'m）':'');
     if(l.dir!==0&&!l.corner&&d!==null&&d<170&&r.good&&F.noteT<=0&&!R.inX)r.msg='▶ この先を'+rtWord(l)+'。ウインカーを出して、20km/h以下に減速しよう。';
-  }else if(W.goal==='park'){
-    const d=S.py-RT_END_Z();
-    nav=W.parkT>0?'🅿️ そのまま止まって…':'🅿️ 緑の四角に駐車（'+(d>21?'あと'+Math.round(d/UNIT_M)+'m':d<-21?'行きすぎ。Rでもどろう':'まっすぐ止めよう')+'）';
-    if(d<160&&d>-60&&!W.parkT&&F.noteT<=0&&r.good)r.msg='▶ ゆっくり近づいて、緑の四角の中にまっすぐ止めよう。行きすぎたら R（バック）でもどってOK。';
-  }else nav='🏁 ゴールの線まで あと'+Math.max(0,Math.round((S.py-RT_END_Z())/UNIT_M))+'m';
-  const hint=W.focus.includes('speed')?'　速度 '+(F.lim-8)+'〜'+F.lim+'km/h':'';
+  }else if(inP){
+    nav=W.parkT>0?'🅿️ そのまま止まって…':W.goal==='park'?'🅿️ 緑の枠に、まっすぐ止めよう':'🅿️ 駐車場の中で止まろう';
+    if(!W.parkT&&F.noteT<=0&&r.good)r.msg=W.goal==='park'?'▶ 緑の枠の中に、まっすぐ止めよう。前から入れても、R（バック）で入れてもOK。':'▶ 駐車場の中で止まったらゴール。緑の枠に止められたら、もっとかっこいい！';
+  }else{
+    const d=S.py-PK.z1;   // 駐車場の入口（南のはし）まで
+    nav=S.py<PK.z0-30?'🅿️ 駐車場を通りすぎました。もどって、左の駐車場へ':'🅿️ 左の駐車場に入ろう'+(d>0?'（あと'+Math.round(d/UNIT_M)+'m）':'');
+    if(last&&d<200&&S.py>PK.z0&&F.noteT<=0&&r.good)r.msg='▶ この先、左の駐車場に入ってゴール。左にウインカーを出して、ゆっくり曲がろう。';
+  }
+  const hint=W.focus.includes('speed')&&nk<W.route.length?'　速度 '+(F.lim-8)+'〜'+F.lim+'km/h':'';
   $('gt').textContent=nav+hint;
   return{good:r.good,msg:r.msg,done};
 }
@@ -391,7 +389,7 @@ function weakReport(){
     h+='<li>'+WK[k].n+'：できた '+r.ok+' / '+n+'回'
       +(n&&a!==null?'<br><small>苦手度 '+(b===null?'はじめて':pct(b))+' → '+pct(a)+(b!==null&&a<b?'　よくなりました！':'')+'</small>':'<br><small>このルートでは、チェックする場面がありませんでした</small>')+'</li>';
   });
-  h+='</ul><span class="note">ルート：'+(W.done?(W.goal==='park'?'最後に緑の四角へ駐車できました ✓':'ゴールの線まで走りきりました ✓'):'途中で終了しました')+(W.off?'（ルートから外れた回数 '+W.off+'回）':'')+'</span>'
+  h+='</ul><span class="note">ルート：'+(W.done?(W.goal==='park'?'最後に駐車場の緑の枠へ駐車できました ✓':'ゴールの駐車場に到着しました ✓'):'途中で終了しました')+(W.off?'（ルートから外れた回数 '+W.off+'回）':'')+'</span>'
     +(W.why?'<span class="note">ルート選び：'+W.why+'</span>':'');
   weakFromDrive(W.focus);                             // テーマ以外の項目は、ふだんの運転から記録
   return h+'</div>';

@@ -155,7 +155,7 @@ function steps(){
   const k=plan.theme,wi=warmIdx(k),park=prof.fear.includes('park');
   return [
     {t:'ウォームアップ',d:'ミッション「'+MS[wi].n+'」',go:()=>begin(wi,true)},
-    {t:'本番',d:'AIが選んだルートを走って、'+(rtGoalKind(plan.focus)==='park'?'最後は緑の四角に駐車':'ゴールの線を通過')+'（'+plan.focus.map(x=>WK[x].n).join('・')+'をチェック）',go:()=>begin(MI('weak'))},
+    {t:'本番',d:'AIが選んだルートを走って、'+(rtGoalKind(plan.focus)==='park'?'最後は駐車場の緑の枠に駐車':'最後は駐車場に入って止まる')+'（'+plan.focus.map(x=>WK[x].n).join('・')+'をチェック）',go:()=>begin(MI('weak'))},
     park?{t:'駐車',d:'フリー走行で東の山道を登り、頂上の駐車場に止める',go:()=>begin(MI('free'))}
         :{t:'ふり返り',d:'本番の結果で、前回とくらべる',go:()=>begin(MI('weak'))}
   ];

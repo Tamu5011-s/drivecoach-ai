@@ -14,6 +14,12 @@ const FD={
   NPC:10,                  // まわりの車の台数
   CYC:[9,2.5,2.5],         // 信号の長さ（秒）：青・黄・両方赤
   MIN_TIME:60,             // コインがもらえる最低走行時間（秒）
+  // 街の駐車場（parking.js）。道路わきのブロックに作る。in：入口がある側（道路がある側）。0番目は AIコーチの練習のゴール
+  PARKS:[
+    {x0:-610,x1:-410,z0:600,z1:800,in:'e'},     // スタート地点の左（西）。AIコーチのゴール
+    {x0:410,x1:610,z0:-800,z1:-600,in:'w'},     // 北東のブロック
+    {x0:-800,x1:-600,z0:-290,z1:-90,in:'n'}     // 西のブロック
+  ],
   clock:0
 };
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -136,7 +142,9 @@ const LAMP_ON={g:0x19d27a,y:0xffc21a,r:0xff3b30},LAMP_OFF=0x1b2228;
     }
     O.forEach(ox=>O.forEach(oz=>{
       if(Math.abs(ox)<200&&Math.abs(oz)<200)return; // 中は見えないので置かない
-      const h=30+Math.floor(rnd()*90);box(110,h,110,mat(C[Math.floor(rnd()*C.length)]),bx+ox,h/2,bz+oz,gF);
+      const h=30+Math.floor(rnd()*90),hx=bx+ox,hz=bz+oz;
+      if(FD.PARKS.some(p=>hx+61>p.x0&&hx-61<p.x1&&hz+61>p.z0&&hz-61<p.z1))return;   // 駐車場の場所には建てない
+      box(110,h,110,mat(C[Math.floor(rnd()*C.length)]),hx,h/2,hz,gF);
     }));
   }));
 })();
@@ -251,6 +259,8 @@ function npcStep(dt){
   });
 }
 
+/* 街の駐車場（FD.PARKS）の中なら、その駐車場 */
+const parkAt=(x,z)=>FD.PARKS.find(p=>x>=p.x0&&x<=p.x1&&z>=p.z0&&z<=p.z1)||null;
 /* ---- 自分の車がどこを走っているか ---- */
 function roadAt(x,z,th){
   const gx=nearG(x),gz=nearG(z),inB=Math.abs(x)<=FD.EDGE&&Math.abs(z)<=FD.EDGE;
@@ -266,6 +276,7 @@ function roadAt(x,z,th){
       return{on:true,inX:false,onV,onH,lat:Math.abs(c)>.7?(c>0?h.d:-h.d):null,gx,gz,hill:h};
     }
   }
+  if(!onV&&!onH){const p=parkAt(x,z);if(p)return{on:true,inX:false,onV,onH,lat:null,gx,gz,lot:true,park:p}}   // 街の駐車場
   return{on:onV||onH,inX:onV&&onH,onV,onH,lat,gx,gz};
 }
 /* 進行方向の先にある、いちばん近い交差点 {i,j,al（距離）} */
@@ -351,7 +362,7 @@ function stepF(dt){
   if(S.v<-1.5&&S.gear!=='R'){if(!F.rolling){F.rolling=true;F.roll++;coachNote('坂道で後ろに下がっています！止まるときは、ブレーキを踏んだままにしよう。',false)}}
   else if(S.v>=0||S.gear==='R')F.rolling=false;
   // 駐車場：緑の枠に、まっすぐ止めて1秒（前向きでもバックでも）
-  if(R.lot&&lotIn()&&Math.abs(S.v)<1){
+  if(R.lot&&MS[sel].k!=='weak'&&lotIn()&&Math.abs(S.v)<1){   // AIコーチの練習のときは、ゴールの判定（coach.js）にまかせる
     F.parkT+=dt;
     if(F.parkT>1){F.parks++;F.parkT=0;coachNote('駐車成功！枠の中にまっすぐ止められました。次の緑の枠にも挑戦しよう。',true);
       const old=lotGoal;lotPick(LOTS.map((_,k)=>k).filter(k=>LOTS[k]!==old&&!PARKED.some(p=>p.x===LOTS[k].x&&p.z===LOTS[k].z)))}
@@ -501,13 +512,15 @@ function drawMini(){
   HP.forEach((p,i)=>i?mx.lineTo(P(p.x),Q(p.z)):mx.moveTo(P(p.x),Q(p.z)));mx.stroke();
   const L=HL.LOT;mx.fillStyle='#6f7b86';mx.fillRect(P(L.x0),Q(L.z0),(L.x1-L.x0)*sc,(L.z1-L.z0)*sc);   // 駐車場
   mx.fillStyle='#fff';mx.font='bold 9px sans-serif';mx.fillText('P',P(L.x0)+1,Q(L.z0)+8);
+  FD.PARKS.forEach(p=>{mx.fillStyle='#6f7b86';mx.fillRect(P(p.x0),Q(p.z0),(p.x1-p.x0)*sc,(p.z1-p.z0)*sc);mx.fillStyle='#fff';mx.fillText('P',P(p.x0)+1,Q(p.z0)+8)});   // 街の駐車場
+  if(lotGoal&&!city){mx.fillStyle='#2ecc71';mx.fillRect(P(lotGoal.x)-3,Q(lotGoal.z)-3,6,6)}   // フリー走行：目標の緑の枠
   // AIコーチと練習：これから走るルート（緑の線）と、ゴール（旗）
   if(MS[sel].k==='weak'&&S.W&&S.W.route){
     const W=S.W,pts=[[S.px,S.py]].concat(W.route.slice(rtNext(W)).map(([i,j])=>[FD.G[i],FD.G[j]]));
-    if(vEq(W.route[W.route.length-1],RT_GOAL))pts.push([FD.G[1],RT_END_Z()]);
+    if(vEq(W.route[W.route.length-1],RT_GOAL)&&W.gs)pts.push([FD.G[1],W.gs.z],[W.gs.x,W.gs.z]);   // 最後は左の駐車場へ
     mx.strokeStyle='rgba(109,255,155,.95)';mx.lineWidth=W>200?6:4;mx.lineJoin='round';mx.lineCap='round';mx.beginPath();
     pts.forEach(([x,z],k)=>k?mx.lineTo(P(x),Q(z)):mx.moveTo(P(x),Q(z)));mx.stroke();
-    mx.fillStyle='#fff';mx.font='bold 11px sans-serif';mx.fillText(W.goal==='park'?'🅿️':'🏁',P(FD.G[1])-6,Q(RT_END_Z())+4);
+    mx.fillStyle='#fff';mx.font='bold 11px sans-serif';if(W.gs)mx.fillText('🅿️',P(W.gs.x)-6,Q(W.gs.z)+4);
   }
   SIGS.forEach(s=>{mx.fillStyle='#'+LAMP_ON[light(s.i,s.j,myAxis())].toString(16).padStart(6,'0');mx.fillRect(P(FD.G[s.i])-2,Q(FD.G[s.j])-2,4,4)});
   mx.fillStyle='#ff6b5a';npcs.forEach(n=>{mx.beginPath();mx.arc(P(n.x),Q(n.z),2.5,0,7);mx.fill()});

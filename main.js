@@ -1,7 +1,7 @@
 /* 画面の切り替え（メニュー⇔ゲーム）、開始・終了、毎フレームのループ。 */
 /* ファイルがそろっているかの確認（足りないとき、画面の上に知らせます） */
 (function(){
-  const NEED={planDone:'plan.js',stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js',touchTick:'touch.js',hillAt:'hill.js',tutOpen:'tut.js',aiPost:'ai.js'};
+  const NEED={planDone:'plan.js',stepX:'missions.js',keyInput:'input.js',CARS:'cars.js',setCar:'render3d.js',addCoins:'garage.js',stepF:'freedrive.js',stepW:'coach.js',touchTick:'touch.js',hillAt:'hill.js',parkFree:'parking.js',tutOpen:'tut.js',aiPost:'ai.js'};
   const lack=Object.keys(NEED).filter(k=>new Function('return typeof '+k)()==='undefined').map(k=>NEED[k]);
   if(lack.length){const w=document.createElement('div');w.className='gmsg';w.style.cssText='color:var(--bad);margin:12px';
     w.textContent='足りないファイルがあります：'+[...new Set(lack)].join('、')+'（index.html と同じフォルダに置いてください）';document.body.prepend(w)}
@@ -61,7 +61,10 @@ $('quit').onclick=()=>{if(tutClose)tutClose(true);S.run=false;show(false);buildL
 $('fin').onclick=()=>{if(S.run)finish(true)};
 $('hfree').onclick=()=>begin(MI('free'));
 $('vw').onclick=()=>{fpv=!fpv;$('vw').textContent=fpv?'視点：運転席':'視点：後ろ'};
-function setW(v){S.w=v;['wl','twl'].forEach(id=>$(id).setAttribute('aria-pressed',v<0));['wr','twr'].forEach(id=>$(id).setAttribute('aria-pressed',v>0))}
+/* ウインカー（-1：左、1：右、0：消す）。本物の車と同じように、ハンドルを出した方に切ってから、まっすぐに戻すと自動で消える（loop の wAuto） */
+function setW(v){S.w=v;S.wArm=false;['wl','twl'].forEach(id=>$(id).setAttribute('aria-pressed',v<0));['wr','twr'].forEach(id=>$(id).setAttribute('aria-pressed',v>0))}
+const W_ARM=.3,W_OFF=.1;   // ウインカーの方にこれだけ（-1〜1）ハンドルを切ったら準備、そのあとこれより戻したら消える
+function wAuto(){if(!S.w)return;if(inp.s*S.w>W_ARM)S.wArm=true;else if(S.wArm&&Math.abs(inp.s)<W_OFF)setW(0)}
 $('wl').onclick=()=>setW(S.w<0?0:-1);$('wr').onclick=()=>setW(S.w>0?0:1);
 
 let last=performance.now();
@@ -74,7 +77,7 @@ function tick(ts){
   keyInput(dt);touchTick(dt);
   if(!$('garage').hidden||!$('home').hidden)spin(dt);
   if(!$('game').hidden){
-    sync();if(S.run)step(dt);
+    sync();if(S.run){step(dt);wAuto()}
     const k=MS[sel].k;
     $('spd').textContent=Math.round(Math.abs(S.v));   // 坂で下がっているときもプラスで表示
     $('combo').textContent='コンボ '+S.combo;$('gp').style.width=Math.round(100*prog())+'%';
